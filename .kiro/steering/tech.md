@@ -25,6 +25,7 @@ inclusion: always
 - The page fetches only from its own origin: /examples/*.json and, in local mode, /api/*. src/engine never fetches anything.
 - Every module in src/engine has tests. The grader, the value encoding and the fit also have fast-check property tests.
 - Keep files small and named for what they do. No clever abstractions. Comments short and few.
+- Create and edit files only with your file tools (fs_write and str_replace). Never change files with shell commands (sed -i, tee, echo or cat into a file). Hooks see only file tool edits.
 - Never write outside this repo. In the analyzed repo: .ghost-run/ state, brief and ledger files freely; tests/ghost-run/ and .ghost-run/bugs/ only after a button that shows what will be written; .kiro/hooks/ghost-run.json only through setup_hooks with confirm: true.
 - Marketing words (name, headline, tagline, one line) live only in src/player/copy.ts.
 - Never commit, push or deploy. The user does that.
