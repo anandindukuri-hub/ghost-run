@@ -8,7 +8,7 @@ Ghost Run runs your wrong idea beside your real code. When your wrong idea is wh
 
 **Try it:** four commands under [Run it](#run-it). Two examples, no sign-in and no API keys.
 
-Built in Kiro for Kiroween 2026, category Resurrection.
+Built in Kiro for Kiroween 2026, category Resurrection: it brings back BUGGY, the 1978 idea that a student's wrong answers come from a program you can run.
 
 ![The home page: the real topScores beside a student's ghost, split at line 3](docs/race.png)
 
@@ -20,7 +20,7 @@ By September 2026, more than 40 percent of pull requests on GitHub started with 
 
 ## How it works
 
-1. **Predict.** Pick a function and type what it returns for a real input. The function runs in a sandbox in your browser tab. An exact match grades you.
+1. **Predict.** Pick a function and type what it returns for a real input. The function runs in a sandbox in your browser tab. Your answer is graded against what the code really returns.
 2. **Meet your ghost.** When two wrong answers share one wrong idea, that idea becomes your ghost: the same function with one changed line. Every ghost is proven before you see it: two inputs where it and the real code both return and disagree. It races the real code, drawn faint beside it. A badge marks where they split: "Split at line N". When two ideas fit your answers, the next input is the one that tells them apart.
 3. **Which one did you mean?** "The code's answer" means you held a wrong idea: beat your ghost on two new inputs and the banner says "Ghost beaten". "My ghost's answer" means the code holds your wrong idea too. Ghost Run writes a failing test from your answers and a handoff in Kiro's own Bugfix form. On the planted leaderboard it reads "WHEN topScores gets [10, 9, 2] THEN the system returns [9, 2, 10]." and "WHEN topScores gets [10, 9, 2] THEN the system SHALL return [10, 9, 2].", the same two lines for [100, 25, 3], then a "SHALL CONTINUE TO" line for every stored input where the fix must change nothing. Your ghost's one line change already passes every row. Kiro fixes the code and the test passes. That's the flip.
 
@@ -60,7 +60,7 @@ Before claiming any hook, two checks ran on a real install: file hooks fire only
 
 | Claim | Check it |
 |---|---|
-| No AI model grades anything | No model client in package.json. Turn off Wi-Fi after the site loads: answers still get graded |
+| No AI model grades anything | No model client in package.json. Grade one answer, then turn off Wi-Fi: the next answers still get graded |
 | The sandbox has no network | `npm run demo:network`: code that calls fetch in the sandbox gets a ReferenceError |
 | An endless loop stops after 2 seconds | `npm run demo:loop` |
 | The grader stays offline | `npm test` (tests/engine-guard.test.ts) and .kiro/hooks/engine-guard.json |
