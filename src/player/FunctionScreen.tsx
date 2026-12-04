@@ -1,11 +1,36 @@
 // The function screen: the name and file, the code, then the question row. It asks the
-// first input, checks the answer through the runner and shows the result.
+// inputs one at a time, checks each answer through the runner and records the attempt.
+// When fit names a ghost the mirror takes the code's place and the flip opens.
+// The code's answer then starts "Beat your ghost" on two of the ghost's Witnesses.
+// My ghost's answer shows the ghost's changed line on its own screen.
+// The 1978 room shows in the terminal skin with its own card.
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
-import { showInvisible } from "../engine/invisible.ts";
+import { decode } from "../engine/encode.ts";
+import { fit } from "../engine/fit.ts";
+import type { Attempt } from "../engine/fit.ts";
+import { ROOM_1978_CARD } from "../engine/rules.ts";
 import type { Room } from "../engine/types.ts";
+import { BeatStep, GhostBeaten } from "./Beat.tsx";
+import { callArgs } from "./callText.ts";
+import { Flip } from "./Flip.tsx";
+import type { FlipChoice } from "./Flip.tsx";
 import { FunctionList } from "./FunctionList.tsx";
-import type { Outcome, Runner } from "./runner.ts";
+import { GhostAnswer } from "./GhostAnswer.tsx";
+import {
+  attemptFor,
+  beatInputs,
+  fitCounts,
+  ghostsInPlay,
+  is1978,
+  isStale,
+  noSingleIdea,
+  pickNext,
+} from "./inputFlow.ts";
+import { Mirror, MirrorResults, RuleCardView } from "./Mirror.tsx";
+import { ResultLine } from "./ResultLine.tsx";
+import type { ScreenOutcome } from "./ResultLine.tsx";
+import type { Runner } from "./runner.ts";
 import { showValue } from "./showValue.ts";
 
 export type FunctionScreenProps = {
@@ -44,10 +69,11 @@ export function FunctionScreen({ room, rooms, runner, onOpen }: FunctionScreenPr
   }
 
   return (
-    <main className="function-screen">
+    <main className={"function-screen" + (is1978(room) ? " skin-1978" : "")}>
       <header className="function-screen-header">
         <div className="function-screen-title-row">
           <h1 className="function-screen-name">{room.name}</h1>
+          {room.planted === true && <PlantedLabel />}
           <button
             ref={button}
             type="button"
@@ -66,22 +92,48 @@ export function FunctionScreen({ room, rooms, runner, onOpen }: FunctionScreenPr
           <FunctionList rooms={rooms} onOpen={pick} currentId={room.id} />
         </div>
       )}
-      <CodeBox room={room} />
-      {bundle === null ? (
-        <p className="function-screen-note">This function has no code to run in this pack.</p>
-      ) : room.inputs.length === 0 ? (
-        <p className="function-screen-note">This function has no input to ask about yet.</p>
+      {room.inputs.length === 0 ? (
+        <>
+          <CodeBox room={room} />
+          <p className="function-screen-note">No inputs for this function yet.</p>
+        </>
+      ) : bundle === null ? (
+        <>
+          <CodeBox room={room} />
+          <p className="function-screen-note">This function has no code to run in this pack.</p>
+        </>
       ) : (
-        // The key starts a fresh question, with no answer and no result, for each function.
-        <Question
-          key={room.id}
-          name={room.name}
-          bundle={bundle}
-          input={room.inputs[0]}
-          runner={runner}
-        />
+        // The key starts fresh, on the first input with no attempts, for each function.
+        // Question draws the code too, so the mirror can take its place.
+        <Question key={room.id} room={room} bundle={bundle} runner={runner} />
       )}
     </main>
+  );
+}
+
+// A small flag and the words, so the label never rests on color alone.
+function PlantedLabel() {
+  return (
+    <span className="planted-label">
+      <svg
+        className="planted-flag"
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 16 16"
+        width={16}
+        height={16}
+        aria-hidden={true}
+        focusable={false}
+      >
+        <path
+          d="M4 14V2M4 3h8l-2 3 2 3H4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinejoin="round"
+        />
+      </svg>
+      Planted for the demo
+    </span>
   );
 }
 
@@ -102,18 +154,47 @@ function CodeBox({ room }: { room: Room }) {
   );
 }
 
-type QuestionProps = { name: string; bundle: string; input: string; runner: Runner };
+type QuestionProps = { room: Room; bundle: string; runner: Runner };
 
-function Question({ name, bundle, input, runner }: QuestionProps) {
+// "Beat your ghost": the inputs it asks in order and the right answers so far.
+// A wrong answer ends it, so every stored answer is right.
+type Beat = { inputs: number[]; answers: Attempt[] };
+
+function Question({ room, bundle, runner }: QuestionProps) {
   const ready = useSyncExternalStore(runner.subscribe, runner.isReady, runner.isReady);
+  const [index, setIndex] = useState(0); // the current input's position in Room.inputs
+  const [picked, setPicked] = useState(false); // nextInput chose it among 2 or more ghosts
+  const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [answer, setAnswer] = useState("");
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [outcome, setOutcome] = useState<ScreenOutcome | null>(null);
   const [checking, setChecking] = useState(false);
   const [slow, setSlow] = useState(false);
+  const [named, setNamed] = useState<number | null>(null); // the named ghost's index in Room.ghosts
+  const [choice, setChoice] = useState<FlipChoice | null>(null); // the flip's pick for that ghost
+  const [beat, setBeat] = useState<Beat | null>(null); // started by The code's answer
+  const [lost, setLost] = useState(false); // a wrong answer ended the beat and the flip reopened
   const live = useRef(false);
   const busy = useRef(false);
   const slowTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const box = useRef<HTMLInputElement>(null);
   const askId = useId();
+  const pickedId = useId();
+
+  const input = room.inputs[index];
+  const won = beat !== null && beat.answers.length === beat.inputs.length;
+  const racing = beat !== null && !won;
+  // While racing, an input asked again counts as unanswered until it is answered in the beat.
+  const step = racing ? beat.inputs.indexOf(index) : -1;
+  const answered = racing ? beat.answers.length > step : attempts.some((a) => a.index === index);
+  const next = !answered
+    ? null
+    : racing
+      ? (beat.inputs[step + 1] ?? null)
+      : pickNext(room, attempts);
+  const ghost = named === null ? null : room.ghosts[named];
+  const flipOpen = ghost !== null && choice === null;
+  const canMove = answered && next !== null && !flipOpen;
+  const latest = attempts.length > 0 ? attempts[attempts.length - 1] : null;
 
   // A result that arrives after the screen moved on is dropped.
   useEffect(() => {
@@ -125,15 +206,34 @@ function Question({ name, bundle, input, runner }: QuestionProps) {
   }, []);
 
   async function check() {
-    if (!ready || busy.current) return;
+    if (!ready || busy.current || answered) return;
+    const at = index;
     busy.current = true;
     setChecking(true);
     // Cleared first, so the same result twice is announced twice.
     setOutcome(null);
     slowTimer.current = setTimeout(() => setSlow(true), SLOW_MS);
     try {
-      const next = await runner.check(bundle, input, answer);
-      if (live.current) setOutcome(next);
+      const result = await runner.check(bundle, input, answer);
+      if (!live.current) return;
+      if (result.kind === "graded" && isStale(room, at, result.result)) {
+        setOutcome({ kind: "stale" });
+        return;
+      }
+      setOutcome(result);
+      if (result.kind === "graded") {
+        const attempt = attemptFor(room, at, result.answer, result.result);
+        setAttempts((done) => [...done, attempt]);
+        if (racing && result.equal) {
+          setBeat((now) => now && { ...now, answers: [...now.answers, attempt] });
+        } else if (racing) {
+          // A wrong answer ends the beat and opens the flip again for the same ghost.
+          setBeat(null);
+          setChoice(null);
+          setLost(true);
+        }
+        if (!result.equal) nameGhost([...attempts, attempt]);
+      }
     } finally {
       clearTimeout(slowTimer.current);
       busy.current = false;
@@ -144,122 +244,174 @@ function Question({ name, bundle, input, runner }: QuestionProps) {
     }
   }
 
-  // Enter in the answer box submits the form, the same as Check.
+  // After a wrong answer: a ghost that fit names stays named. A different ghost named
+  // later opens a new flip. A split or none keeps what is shown.
+  function nameGhost(done: Attempt[]) {
+    const found = fit(room, done);
+    if (typeof found !== "object") return;
+    const at = room.ghosts.indexOf(found);
+    if (at === named) return;
+    setNamed(at);
+    setChoice(null);
+    setBeat(null);
+    setLost(false);
+  }
+
+  // The code's answer starts the beat on its first input. My ghost's answer opens its
+  // own screen, which takes the focus.
+  function pickChoice(picked: FlipChoice) {
+    setChoice(picked);
+    setLost(false);
+    const inputs = picked === "code" && named !== null ? beatInputs(room, named, attempts) : [];
+    if (inputs.length > 0) {
+      setBeat({ inputs, answers: [] });
+      goTo(inputs[0], false);
+    }
+    if (picked === "code") box.current?.focus();
+  }
+
+  // Pick again on the My ghost's answer screen reopens the flip.
+  function pickAgain() {
+    setChoice(null);
+    box.current?.focus();
+  }
+
+  function move() {
+    if (next === null) return;
+    goTo(next, !racing && room.outputs !== undefined && ghostsInPlay(room, attempts) >= 2);
+    box.current?.focus();
+  }
+
+  function goTo(at: number, pickedHere: boolean) {
+    setPicked(pickedHere);
+    setIndex(at);
+    setAnswer("");
+    setOutcome(null);
+  }
+
+  // Enter in the answer box checks the answer, or moves on once the input is answered.
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void check();
+    if (!answered) void check();
+    else if (canMove) move();
   }
 
   const label = slow ? "Running…" : ready ? "Check" : "Starting the sandbox…";
-  return (
+  const ask = (
     <section className="question" aria-label="Question">
       <p className="question-ask" id={askId}>
-        What does <code className="question-call">{name + "(" + callArgs(input) + ")"}</code>{" "}
+        What does <code className="question-call">{room.name + "(" + callArgs(input) + ")"}</code>{" "}
         return?
       </p>
+      {picked && (
+        <p className="question-picked" id={pickedId}>
+          Picked to tell apart the wrong ideas that fit your answers so far.
+        </p>
+      )}
       <form className="question-form" onSubmit={submit}>
         <input
+          ref={box}
           type="text"
           className="answer-box"
           aria-labelledby={askId}
+          aria-describedby={picked ? pickedId : undefined}
           value={answer}
+          readOnly={answered}
           onChange={(event) => setAnswer(event.target.value)}
           autoComplete="off"
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
         />
-        <button type="submit" className="check-button" disabled={!ready || checking}>
+        {/* Once answered, Next is the form's submit button, so Enter moves on. */}
+        <button
+          type={answered ? "button" : "submit"}
+          className="check-button"
+          disabled={!ready || checking || answered}
+        >
           {label}
         </button>
+        {canMove && (
+          <button type="submit" className="next-button">
+            Next
+          </button>
+        )}
       </form>
       <ResultLine outcome={outcome} />
+      <p className="question-note" role="status" aria-live="polite">
+        {answered && next === null ? "That was the last input for this function." : null}
+      </p>
+    </section>
+  );
+
+  const shown = latest === null ? null : room.inputs[latest.index];
+  return (
+    <>
+      {ghost === null ? <CodeBox room={room} /> : <Mirror room={room} ghost={ghost} />}
+      <div className="play-row">
+        {ask}
+        <div className="play-side">
+          {ghost === null && is1978(room) && <RoomCard1978 />}
+          {/* Stays in place so a newly named ghost or the no single idea line is announced. */}
+          <div className="play-news" role="status" aria-live="polite">
+            {named !== null && ghost !== null && latest !== null && shown !== null && (
+              <>
+                <MirrorResults
+                  name={room.name}
+                  input={shown}
+                  real={latest.real}
+                  ghost={latest.ghosts[named] ?? null}
+                />
+                <RuleCardView ghost={ghost} {...fitCounts(attempts, named)} />
+              </>
+            )}
+            {ghost === null && latest !== null && shown !== null && noSingleIdea(room, attempts) && (
+              <NoSingleIdea name={room.name} input={shown} real={latest.real} />
+            )}
+          </div>
+          <div className="play-beat" role="status" aria-live="polite">
+            {racing && <BeatStep step={step} total={beat.inputs.length} />}
+            {won && named !== null && (
+              <GhostBeaten
+                rows={beat.answers.map((a) => ({
+                  input: room.inputs[a.index],
+                  answer: a.answer,
+                  ghost: a.ghosts[named] ?? null,
+                }))}
+              />
+            )}
+            {lost && (
+              <p className="beat-lost">Your ghost won this time. Pick again to try two more inputs.</p>
+            )}
+          </div>
+          {flipOpen && <Flip codeAnswerOnly={room.codeAnswerOnly === true} onPick={pickChoice} />}
+          {choice === "ghost" && ghost !== null && <GhostAnswer ghost={ghost} onBack={pickAgain} />}
+        </div>
+      </div>
+    </>
+  );
+}
+
+// The 1978 room's own card, in the rule card's place until a ghost is named.
+function RoomCard1978() {
+  return (
+    <section className="rule-card room-card" aria-label="About the 1978 room">
+      <p>{ROOM_1978_CARD}</p>
     </section>
   );
 }
 
-// The text inside the literal's outer brackets: ["wait..."] gives "wait..." and [] gives "".
-function callArgs(input: string): string {
-  const text = input.trim();
-  const inner = text.startsWith("[") && text.endsWith("]") ? text.slice(1, -1).trim() : text;
-  return showInvisible(inner);
-}
+type NoSingleIdeaProps = { name: string; input: string; real: string };
 
-export type ResultLineProps = { outcome: Outcome | null }; // null before the first result
-
-// The live region stays in place so every new result is announced.
-export function ResultLine({ outcome }: ResultLineProps) {
-  const tone =
-    outcome === null
-      ? ""
-      : outcome.kind !== "graded"
-        ? " result-note"
-        : outcome.equal
-          ? " result-right"
-          : " result-wrong";
+// Two or more wrong answers and no ghost left in play: show what the code does.
+function NoSingleIdea({ name, input, real }: NoSingleIdeaProps) {
   return (
-    <p className={"result" + tone} role="status" aria-live="polite">
-      {outcome !== null && <ResultWords outcome={outcome} />}
-    </p>
-  );
-}
-
-function ResultWords({ outcome }: { outcome: Outcome }) {
-  switch (outcome.kind) {
-    case "graded":
-      if (outcome.equal) {
-        return (
-          <>
-            <strong className="result-state">
-              <span className="result-mark" aria-hidden="true">
-                ✓
-              </span>{" "}
-              Right
-            </strong>{" "}
-            The code returned <Value value={outcome.result} />.
-          </>
-        );
-      }
-      return (
-        <>
-          <strong className="result-state">
-            <span className="result-mark" aria-hidden="true">
-              ✗
-            </span>{" "}
-            Not quite
-          </strong>{" "}
-          You said <Value value={outcome.answer} />. The code returned{" "}
-          <Value value={outcome.result} />. <Where where={outcome.where ?? ""} />
-        </>
-      );
-    case "timeout":
-      return <>Stopped after 2 seconds. This input runs too long or forever.</>;
-    case "twoAnswers":
-      return <>This function gave two different answers. It is not graded.</>;
-    case "failed":
-      return (
-        <>
-          Nothing is graded. The code stopped with this error:{" "}
-          <code className="result-error">{showInvisible(outcome.message)}</code>
-        </>
-      );
-    case "unreadable":
-      return <>{showInvisible(outcome.message)}</>;
-    case "answerTimeout":
-      return <>Stopped after 3 seconds. Your answer runs too long or forever.</>;
-  }
-}
-
-function Value({ value }: { value: unknown }) {
-  return <code className="result-value">{showValue(value)}</code>;
-}
-
-// The grader's where is already marked. Empty means the values differ as a whole.
-function Where({ where }: { where: string }) {
-  if (where === "") return <span className="result-where">The whole value differs.</span>;
-  return (
-    <span className="result-where">
-      The first difference is at <code className="result-path">{"result" + where}</code>.
-    </span>
+    <div className="no-single-idea">
+      <p>No single wrong idea explains this. Here is what the code does.</p>
+      <p>
+        The code returned <code className="result-value">{showValue(decode(real))}</code> for{" "}
+        <code className="result-value">{name + "(" + callArgs(input) + ")"}</code>.
+      </p>
+    </div>
   );
 }

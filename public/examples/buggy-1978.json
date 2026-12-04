@@ -1,0 +1,43 @@
+{
+  "repo": "buggy-1978",
+  "generatedAt": "2026-12-04T00:00:00.000Z",
+  "rooms": [
+    {
+      "id": "subtract.js#subtract",
+      "file": "subtract.js",
+      "name": "subtract",
+      "line": 1,
+      "code": "function subtract(a, b) {\n  const x = (\"\" + a).split(\"\").map(Number);\n  const s = (\"\" + b).padStart(x.length,\"0\");\n  const y = s.split(\"\").map(Number);\n  let out = \"\";\n  for (let i = x.length - 1; i >= 0; i--) {\n    let t = x[i];\n    if (t < y[i]) { t += 10; x[i-1] -= 1; }\n    out = t - y[i] + out;\n  }\n  return Number(out);\n}",
+      "tier": "run",
+      "usedBy": 0,
+      "params": [
+        { "name": "a", "type": "number" },
+        { "name": "b", "type": "number" }
+      ],
+      "returns": "number",
+      "bundle": "(() => {\nfunction subtract(a, b) {\n  const x = (\"\" + a).split(\"\").map(Number);\n  const s = (\"\" + b).padStart(x.length,\"0\");\n  const y = s.split(\"\").map(Number);\n  let out = \"\";\n  for (let i = x.length - 1; i >= 0; i--) {\n    let t = x[i];\n    if (t < y[i]) { t += 10; x[i-1] -= 1; }\n    out = t - y[i] + out;\n  }\n  return Number(out);\n}\nglobalThis.__room = subtract;\n})();",
+      "inputs": ["[143, 28]", "[52, 17]", "[400, 1]", "[81, 9]"],
+      "outputs": ["115", "35", "399", "72"],
+      "ghosts": [
+        {
+          "rule": "buggy-1978",
+          "line": 8,
+          "before": "    if (t < y[i]) { t += 10; x[i-1] -= 1; }",
+          "after": "    if (t < y[i]) { [t, y[i]] = [y[i], t]; }",
+          "bundle": "(() => {\nfunction subtract(a, b) {\n  const x = (\"\" + a).split(\"\").map(Number);\n  const s = (\"\" + b).padStart(x.length,\"0\");\n  const y = s.split(\"\").map(Number);\n  let out = \"\";\n  for (let i = x.length - 1; i >= 0; i--) {\n    let t = x[i];\n    if (t < y[i]) { [t, y[i]] = [y[i], t]; }\n    out = t - y[i] + out;\n  }\n  return Number(out);\n}\nglobalThis.__room = subtract;\n})();",
+          "outputs": ["125", "45", "401", "88"]
+        },
+        {
+          "rule": "buggy-no-decrement",
+          "line": 8,
+          "before": "    if (t < y[i]) { t += 10; x[i-1] -= 1; }",
+          "after": "    if (t < y[i]) { t += 10; }",
+          "bundle": "(() => {\nfunction subtract(a, b) {\n  const x = (\"\" + a).split(\"\").map(Number);\n  const s = (\"\" + b).padStart(x.length,\"0\");\n  const y = s.split(\"\").map(Number);\n  let out = \"\";\n  for (let i = x.length - 1; i >= 0; i--) {\n    let t = x[i];\n    if (t < y[i]) { t += 10; }\n    out = t - y[i] + out;\n  }\n  return Number(out);\n}\nglobalThis.__room = subtract;\n})();",
+          "outputs": ["125", "45", "409", "82"]
+        }
+      ],
+      "startHere": true,
+      "codeAnswerOnly": true
+    }
+  ]
+}

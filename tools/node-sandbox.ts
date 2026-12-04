@@ -16,6 +16,12 @@ export function loadQuickJS(): Promise<QuickJSWASMModule> {
   return loading;
 }
 
+// Forgets the cached module after a host failure outside runBundle, so the next
+// loadQuickJS loads a fresh QuickJS.
+export function forgetQuickJS(): void {
+  loading = undefined;
+}
+
 // Runs a bundle in the cached module. runInSandbox throws only when the host failed and
 // that module is unusable, so the next call loads a fresh QuickJS.
 export async function runBundle(opts: RunOptions): Promise<RunResult> {

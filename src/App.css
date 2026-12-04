@@ -118,6 +118,23 @@
   color: #9aa0a6;
 }
 
+/* A flag and the words: a shape and a word, never color alone. */
+.planted-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #e8e6e3;
+  border: 1px solid #9aa0a6;
+  border-radius: 8px;
+  padding: 0 8px;
+  line-height: 22px;
+}
+
+.planted-flag {
+  flex: none;
+  color: #9aa0a6;
+}
+
 .function-screen-list-button {
   background: #1f2430;
   color: #e8e6e3;
@@ -198,6 +215,20 @@
   cursor: pointer;
 }
 
+.next-button {
+  background: #1f2430;
+  color: #e8e6e3;
+  border: 1px solid #8ab4f8;
+  border-radius: 8px;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+.question-picked,
+.question-note {
+  color: #9aa0a6;
+}
+
 .check-button:disabled {
   background: #1f2430;
   color: #9aa0a6;
@@ -218,9 +249,431 @@
   color: #9aa0a6;
 }
 
+/* The row under the code: the question on the left, the ghost's side on the right. */
+.play-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.play-side,
+.play-news,
+.play-beat,
+.flip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.flip-question {
+  font-weight: 600;
+}
+
+.flip-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.flip-button {
+  flex: 1 1 0;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  background: #1f2430;
+  color: #e8e6e3;
+  border: 1px solid #8ab4f8;
+  border-radius: 8px;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+.flip-label {
+  font-weight: 600;
+}
+
+.flip-line {
+  color: #9aa0a6;
+}
+
+.no-single-idea {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #171a21;
+  border-radius: 8px;
+  padding: 8px 16px;
+}
+
+/* "Beat your ghost" and the "Ghost beaten" finish banner. One calm slide, no confetti. */
+.beat-step,
+.ghost-beaten {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #171a21;
+  border-radius: 8px;
+  padding: 8px 16px;
+}
+
+.beat-step {
+  border: 1px dashed #8ab4f8;
+}
+
+.beat-title,
+.ghost-beaten-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.ghost-beaten {
+  border: 1px solid #8ab4f8;
+  animation: beaten-slide 400ms ease-out;
+}
+
+.ghost-beaten-title {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.ghost-beaten-table {
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.ghost-beaten-table th,
+.ghost-beaten-table td {
+  padding: 0 16px 0 0;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.ghost-beaten-table th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.beaten-right {
+  color: #4fa3ff;
+}
+
+.beaten-wrong {
+  color: #f5a524;
+}
+
+@keyframes beaten-slide {
+  from {
+    transform: translateY(16px);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghost-beaten {
+    animation: none;
+  }
+}
+
+/* The My ghost's answer screen: the handoff line and the ghost's changed line. */
+.ghost-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #171a21;
+  border: 1px solid #8ab4f8;
+  border-radius: 8px;
+  padding: 8px 16px;
+}
+
+.ghost-answer-title {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.ghost-answer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ghost-answer-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The ghost's changed line: one color in the band, at full strength, never wrapped. */
+.ghost-answer-line {
+  margin: 0;
+  background: rgb(138 180 248 / 0.2);
+  border: 1px dashed #8ab4f8;
+  border-radius: 8px;
+  padding: 0 8px;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-x: auto;
+}
+
 @media (max-width: 900px) {
   .home,
   .function-screen {
     padding: 16px;
   }
+
+  .play-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The mirror (the race look). One grid of rows above 900 px: line number, real line and
+   ghost line, so both sides line up and scroll together. The grid's columns come from the
+   longest line, at least 50 characters each. A longer line scrolls the whole mirror sideways. */
+.mirror-grid {
+  position: relative;
+  display: grid;
+  background: #171a21;
+  border-radius: 8px;
+  font-family: ui-monospace, monospace;
+  font-size: 16px;
+  line-height: 1.5;
+  max-height: calc(40px + 18em + 8px);
+  overflow: auto;
+}
+
+.mirror-row {
+  display: contents;
+}
+
+.mirror-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 40px;
+  background: #171a21;
+  padding: 0 8px;
+  font-family: system-ui, sans-serif;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mirror-head-number {
+  padding: 0 0 0 16px;
+}
+
+.mirror-number,
+.mirror-real,
+.mirror-ghost {
+  min-height: 1.5em;
+  white-space: pre;
+}
+
+.mirror-number {
+  color: #9aa0a6;
+  text-align: right;
+  padding: 0 8px 0 16px;
+  user-select: none;
+}
+
+.mirror-real {
+  padding: 0 8px;
+}
+
+/* The ghost panel: the same code with a dashed border. Its text fades, never the panel. */
+.mirror-head-ghost,
+.mirror-ghost {
+  border-left: 1px dashed #8ab4f8;
+  border-right: 1px dashed #8ab4f8;
+}
+
+.mirror-head-ghost {
+  border-top: 1px dashed #8ab4f8;
+  border-top-right-radius: 8px;
+}
+
+.mirror-ghost {
+  padding: 0 8px;
+  color: rgb(232 230 227 / 0.55);
+}
+
+.mirror-ghost.mirror-last {
+  border-bottom: 1px dashed #8ab4f8;
+  border-bottom-right-radius: 8px;
+}
+
+.mirror-last {
+  padding-bottom: 8px;
+}
+
+/* The changed line: one band across both panels, at full strength in the ghost. */
+.mirror-band {
+  background: rgb(138 180 248 / 0.2);
+}
+
+.mirror-ghost.mirror-band,
+.mirror-ghost-box .mirror-band .code-text {
+  color: #e8e6e3;
+}
+
+.mirror-ghost-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mirror-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #8ab4f8;
+  border: 1px solid #8ab4f8;
+  border-radius: 8px;
+  padding: 0 8px;
+  line-height: 22px;
+  font-weight: 400;
+}
+
+/* Under 900 px the two panels stack, each with its own line numbers. */
+.mirror-stack {
+  display: none;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mirror-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mirror-label {
+  font-weight: 600;
+}
+
+.mirror-box {
+  position: relative;
+}
+
+.mirror-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+}
+
+.mirror-ghost-box {
+  border: 1px dashed #8ab4f8;
+}
+
+.mirror-ghost-box .code-text {
+  color: rgb(232 230 227 / 0.55);
+}
+
+/* The parts beside the mirror: the results and the rule card. */
+.mirror-results,
+.rule-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mirror-results-ghost {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rule-card {
+  background: #171a21;
+  border-radius: 8px;
+  padding: 8px 16px;
+}
+
+.rule-card-fits {
+  color: #9aa0a6;
+}
+
+@media (max-width: 900px) {
+  .mirror-grid {
+    display: none;
+  }
+
+  .mirror-stack {
+    display: flex;
+  }
+}
+
+/* On a window 800 px tall or less the mirror shows up to 6 code lines. */
+@media (max-height: 800px) {
+  .mirror-grid {
+    max-height: calc(40px + 9em + 8px);
+  }
+
+  .mirror-box {
+    max-height: 9em;
+  }
+}
+
+/* The 1978 room: green text on near black in the monospace font, like a 1978 terminal.
+   The band, the accent, the ghost glyph, the focus ring and the right and wrong marks
+   keep their tokens. */
+.skin-1978 {
+  box-sizing: border-box;
+  min-height: 100vh;
+  background: #0b0f0b;
+  color: #8be78b;
+  font-family: ui-monospace, monospace;
+}
+
+.skin-1978 .code-box,
+.skin-1978 .mirror-grid,
+.skin-1978 .rule-card,
+.skin-1978 .function-list,
+.skin-1978 .no-single-idea {
+  background: #0b0f0b;
+  border: 1px solid #8be78b;
+}
+
+.skin-1978 .mirror-head,
+.skin-1978 .beat-step,
+.skin-1978 .ghost-beaten,
+.skin-1978 .ghost-answer {
+  background: #0b0f0b;
+}
+
+.skin-1978 .mirror-head {
+  font-family: ui-monospace, monospace;
+}
+
+.skin-1978 .answer-box,
+.skin-1978 .function-screen-list-button {
+  background: #0b0f0b;
+  border-color: #8be78b;
+}
+
+.skin-1978 .answer-box,
+.skin-1978 .function-screen-list-button,
+.skin-1978 .function-list-button,
+.skin-1978 .planted-label,
+.skin-1978 .next-button,
+.skin-1978 .flip-button,
+.skin-1978 .mirror-ghost.mirror-band,
+.skin-1978 .mirror-ghost-box .mirror-band .code-text {
+  color: #8be78b;
+}
+
+/* The ghost's text still fades to 55 percent, except the changed line. */
+.skin-1978 .mirror-ghost,
+.skin-1978 .mirror-ghost-box .code-text {
+  color: rgb(139 231 139 / 0.55);
 }

@@ -3,7 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Room, RoomPack } from "../src/engine/types.ts";
+import type { Ghost, Room, RoomPack } from "../src/engine/types.ts";
+import type { InputResult } from "./inputs.ts";
 import type { ParsedFunction } from "./parse.ts";
 import type { Tier } from "./tier.ts";
 import { roomId } from "./tier.ts";
@@ -24,6 +25,7 @@ export type PackInput = {
   files: PackFile[]; // in file order
   tiers: Map<string, Tier>; // by room id, after bundle failures
   bundles: Map<string, string>; // by room id, run rooms only
+  ghosts: Map<string, Ghost[]>; // by room id, run rooms only, in RULES order
   usedBy: Map<string, number>; // by room id
   prepared: Prepared | null;
 };
@@ -91,10 +93,20 @@ function roomOf(file: string, fn: PackFunction, input: PackInput): Room {
     returns: fn.returns,
     ...(tier.tier === "run" ? { bundle } : {}),
     inputs: prepared && Object.hasOwn(prepared, id) ? [...prepared[id]] : [],
-    ghosts: [],
+    ghosts: tier.tier === "run" ? [...(input.ghosts.get(id) ?? [])] : [],
     ...(fn.planted ? { planted: true } : {}),
     ...(input.prepared?.startHere.includes(id) ? { startHere: true } : {}),
   };
+}
+
+// The room after proveRoom: its final tier, the kept inputs, the real outputs and the ghosts
+// that stayed, each with its outputs. A room set to read keeps no bundle, outputs or ghosts.
+export function provenRoom(room: Room, proof: InputResult): Room {
+  if (proof.tier === "run") {
+    return { ...room, inputs: [...proof.inputs], outputs: [...proof.outputs], ghosts: proof.ghosts };
+  }
+  const { bundle: _bundle, outputs: _outputs, ...rest } = room;
+  return { ...rest, tier: "read", why: proof.why, inputs: [...proof.inputs], ghosts: [] };
 }
 
 // Rooms in file order, then function order. Prepared ids with no room are ignored with one line each.

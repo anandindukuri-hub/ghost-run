@@ -14,6 +14,8 @@ const JSON_MARKER = "FIXTURE_JSON_CONTENT";
 
 const ADD = "src/math.ts#add";
 const TOP_SCORES = "src/lib/leaderboard.ts#topScores";
+// Fixture functions that join a string with +, so they get a plus-adds ghost.
+const PLUS_ADDS = ["src/format.ts#label", "src/pad.ts#shout"];
 
 type Written = { copy: FixtureCopy; outDir: string; out: string; text: string; pack: RoomPack; before: string[] };
 
@@ -55,13 +57,15 @@ async function realOrSelf(p: string): Promise<string> {
 }
 
 describe("the written room pack", () => {
-  it("puts the prepared inputs on add in file order and gives every other function none", () =>
+  it("puts the prepared inputs on add first in file order and gives every read function none", () =>
     withPack(async ({ pack }) => {
       const add = pack.rooms.find((r) => r.id === ADD);
       expect(add?.tier).toBe("run");
-      expect(add?.inputs).toStrictEqual(["[2, 3]", "[143, 28]"]);
+      expect(add?.inputs.slice(0, 2)).toStrictEqual(["[2, 3]", "[143, 28]"]);
+      expect(add?.outputs?.slice(0, 2)).toStrictEqual(["5", "171"]);
       for (const room of pack.rooms) {
-        if (room.id !== ADD) expect(room.inputs, room.id).toStrictEqual([]);
+        if (room.tier === "read") expect(room.inputs, room.id).toStrictEqual([]);
+        expect(room.inputs.length, room.id).toBeLessThanOrEqual(8);
       }
     }));
 
@@ -71,20 +75,53 @@ describe("the written room pack", () => {
       expect(new Date(pack.generatedAt).toISOString()).toBe(pack.generatedAt);
       expect(pack.rooms.length).toBeGreaterThan(0);
       for (const room of pack.rooms) {
-        expect(room.ghosts, room.id).toStrictEqual([]);
-        expect(Object.hasOwn(room, "outputs"), room.id).toBe(false);
+        if (PLUS_ADDS.includes(room.id)) {
+          expect(room.ghosts.map((g) => g.rule), room.id).toStrictEqual(["plus-adds"]);
+        } else if (room.id !== TOP_SCORES) expect(room.ghosts, room.id).toStrictEqual([]);
         expect(Object.hasOwn(room, "startHere"), room.id).toBe(false);
         if (room.tier === "read") {
           expect(typeof room.why === "string" && room.why.length > 0, room.id).toBe(true);
           expect(Object.hasOwn(room, "bundle"), room.id).toBe(false);
+          expect(Object.hasOwn(room, "outputs"), room.id).toBe(false);
         } else {
           expect(room.tier, room.id).toBe("run");
           expect(Object.hasOwn(room, "why"), room.id).toBe(false);
           expect(typeof room.bundle === "string" && room.bundle.length > 0, room.id).toBe(true);
+          expect(room.outputs?.length, room.id).toBe(room.inputs.length);
+          for (const ghost of room.ghosts) expect(ghost.outputs?.length, room.id).toBe(room.inputs.length);
         }
       }
       const planted = pack.rooms.filter((r) => Object.hasOwn(r, "planted")).map((r) => [r.id, r.planted]);
       expect(planted).toStrictEqual([[TOP_SCORES, true]]);
+    }));
+
+  it("writes the sort-numeric ghost of topScores with its line from the splice", () =>
+    withPack(async ({ pack }) => {
+      const top = pack.rooms.find((r) => r.id === TOP_SCORES);
+      expect(top?.tier).toBe("run");
+      const ghosts = top?.ghosts ?? [];
+      expect(ghosts.map((g) => ({ rule: g.rule, line: g.line, before: g.before, after: g.after }))).toStrictEqual([
+        {
+          rule: "sort-numeric",
+          line: 3,
+          before: "  return [...scores].sort().reverse().slice(0, 3);",
+          after: "  return [...scores].sort((a, b) => a - b).reverse().slice(0, 3);",
+        },
+        {
+          rule: "slice-inclusive",
+          line: 3,
+          before: "  return [...scores].sort().reverse().slice(0, 3);",
+          after: "  return [...scores].sort().reverse().slice(0, 3 + 1);",
+        },
+      ]);
+      // The first two Witnesses among the generated candidates.
+      expect(top?.inputs.slice(0, 2)).toStrictEqual(["[[10, 9, 2]]", "[[100, 25, 3]]"]);
+      expect(top?.outputs?.slice(0, 2)).toStrictEqual(["[9,2,10]", "[3,25,100]"]);
+      expect(ghosts[0].outputs?.slice(0, 2)).toStrictEqual(["[10,9,2]", "[100,25,3]"]);
+      const bundle = ghosts[0].bundle;
+      expect(bundle).toContain("globalThis.__room");
+      expect(bundle).toContain("a - b");
+      expect(bundle).not.toBe(top?.bundle);
     }));
 
   it("holds only repo relative paths and nothing from outside the repo", () =>

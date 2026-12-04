@@ -365,7 +365,7 @@ Reruns every pack in `public/examples` except the packs whose names start with `
 | `slice-inclusive` | `slice includes the end.` | `slice(a, b) stops before index b and leaves it out.` | `Add 1 to the end to include it: slice(a, b + 1).` |
 | `or-keeps-zero` | `\|\| keeps 0 and empty strings.` | `\|\| treats 0 and empty strings as missing and uses the fallback.` | `Use ?? to keep 0 and empty strings: v ?? fallback.` |
 | `plus-adds` | `+ adds numbers even when one side is a string.` | `When either side is a string, + joins them as text: "2" + "1" is "21".` | `Turn both sides into numbers first: Number(a) + Number(b).` |
-| `buggy-1978` | `take the smaller digit from the bigger one in every column.` | `When the top digit is smaller, you borrow from the next column.` | `Add 10 to the top digit and take 1 from the next column.` |
+| `buggy-1978` | `take the smaller digit from the bigger one in every column.` | `Real subtraction borrows from the next column when the top digit is smaller.` | `Add 10 to the top digit and take 1 from the next column.` |
 | `buggy-no-decrement` | `a borrow only adds 10 to the top digit.` | `The 10 comes from the next column, which then has 1 less.` | `After you add the 10, take 1 from the next column.` |
 
 `ROOM_1978_CARD` holds exactly (Requirement 35.2):

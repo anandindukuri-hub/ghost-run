@@ -134,6 +134,31 @@ describe("bundleRunFunctions on the fixture", () => {
       }
     }));
 
+  it("bundles changed function text from memory and leaves the file on disk alone", () =>
+    withBundles(async ({ bundles, ctx, files, copy }) => {
+      const cases: [string, string, string, string, string, unknown][] = [
+        ["src/lib/leaderboard.ts", "topScores", ".sort()", ".sort((a, b) => a - b)", "[[10, 9, 2]]", [10, 9, 2]],
+        ["src/hidden.ts", "double", "n * 2", "n * 3", "[4]", 12],
+      ];
+      for (const [file, name, from, to, args, expected] of cases) {
+        const fn = files.find((f) => f.file === file)?.functions.find((x) => x.name === name);
+        if (!fn) throw new Error(`${file}#${name} was not parsed`);
+        const onDisk = await fs.readFile(path.join(copy.root, file), "utf8");
+        const edit = { line: fn.line, code: fn.code, changed: fn.code.replace(from, to) };
+        const bundled = await bundleFunction(ctx, file, name, fn.exportName, edit);
+        if (!bundled.ok) throw new Error(`${name} did not bundle`);
+        expect(await run(bundled.bundle, args), name).toStrictEqual(expected);
+        expect(await fs.readFile(path.join(copy.root, file), "utf8")).toBe(onDisk);
+
+        const wrongLine = await bundleFunction(ctx, file, name, fn.exportName, { ...edit, line: fn.line + 1 });
+        expect(wrongLine).toStrictEqual({ ok: false });
+      }
+      const real = await bundleFunction(ctx, "src/lib/leaderboard.ts", "topScores", "topScores");
+      if (!real.ok) throw new Error("topScores did not bundle");
+      expect(real.bundle).toBe(bundleOf(bundles, "src/lib/leaderboard.ts#topScores"));
+      expect(await run(real.bundle, "[[10, 9, 2]]")).toStrictEqual([9, 2, 10]);
+    }));
+
   it("reads a function that cannot be bundled and still bundles the others", async () => {
     const write = vi.spyOn(process.stdout, "write");
     const log = vi.spyOn(console, "log");

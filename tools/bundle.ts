@@ -19,6 +19,11 @@ export type BundleContext = {
 
 export type BundleResult = { ok: true; bundle: string } | { ok: false };
 
+// Bundles changed function text in place of the original, read in memory. code is the
+// function's text as parsed (Room.code) starting on file line line (Room.line). changed
+// is that text with one splice applied. The file on disk is never written.
+export type ChangedCode = { line: number; code: string; changed: string };
+
 type Target = { kind: "own"; file: string } | { kind: "empty" } | { kind: "stand-in"; key: string } | { kind: "missing" };
 
 const TARGET = "ghost-run:target";
@@ -76,7 +81,23 @@ function entryCode(exported: string | null): string {
   return `${imported}\nglobalThis.__room = ${TARGET_NAME};\n`;
 }
 
-function plugin(ctx: BundleContext, targetFile: string, appendFor: string | null): esbuild.Plugin {
+// The file text with code swapped for changed, or null when code does not start on line.
+function withChange(text: string, edit: ChangedCode): string | null {
+  const starts = [0];
+  for (let i = 0; i < text.length; i++) if (text[i] === "\n") starts.push(i + 1);
+  if (edit.line < 1 || edit.line > starts.length) return null;
+  const at = text.indexOf(edit.code, starts[edit.line - 1]);
+  const lineEnd = edit.line < starts.length ? starts[edit.line] : text.length + 1;
+  if (at < 0 || at >= lineEnd) return null;
+  return text.slice(0, at) + edit.changed + text.slice(at + edit.code.length);
+}
+
+function plugin(
+  ctx: BundleContext,
+  targetFile: string,
+  appendFor: string | null,
+  edit: ChangedCode | null,
+): esbuild.Plugin {
   const root = ctx.resolver.root;
   const targetPath = path.join(root, targetFile);
   return {
@@ -95,25 +116,30 @@ function plugin(ctx: BundleContext, targetFile: string, appendFor: string | null
         loader: "js",
       }));
       build.onLoad({ filter: /.*/, namespace: EMPTY }, () => ({ contents: "", loader: "empty" }));
-      if (appendFor === null) return;
+      if (appendFor === null && edit === null) return;
       build.onLoad({ filter: /.*/, namespace: "file" }, (args) => {
         if (args.path !== targetPath) return undefined;
-        const text = fs.readFileSync(targetPath, "utf8");
-        return {
-          contents: `${text}\nexport { ${appendFor} as ${TARGET_NAME} };\n`,
-          loader: LOADERS[path.extname(targetPath).toLowerCase()] ?? "ts",
-        };
+        let text = fs.readFileSync(targetPath, "utf8");
+        if (edit !== null) {
+          const next = withChange(text, edit);
+          if (next === null) return { errors: [{ text: "the function text was not found on its line" }] };
+          text = next;
+        }
+        if (appendFor !== null) text = `${text}\nexport { ${appendFor} as ${TARGET_NAME} };\n`;
+        return { contents: text, loader: LOADERS[path.extname(targetPath).toLowerCase()] ?? "ts" };
       });
     },
   };
 }
 
 // exported is the function's export name, "default", or null when its file does not export it.
+// edit, when given, bundles the changed function text instead of the text on disk.
 export async function bundleFunction(
   ctx: BundleContext,
   file: string,
   name: string,
   exported: string | null,
+  edit?: ChangedCode,
 ): Promise<BundleResult> {
   const root = ctx.resolver.root;
   try {
@@ -129,7 +155,7 @@ export async function bundleFunction(
       jsx: "transform",
       tsconfigRaw: {},
       loader: LOADERS,
-      plugins: [plugin(ctx, file, exported === null ? name : null)],
+      plugins: [plugin(ctx, file, exported === null ? name : null, edit ?? null)],
     });
     const bundle = result.outputFiles[0]?.text;
     return bundle ? { ok: true, bundle } : { ok: false };

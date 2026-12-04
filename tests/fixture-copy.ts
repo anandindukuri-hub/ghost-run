@@ -1,4 +1,5 @@
 // Copies tests/fixtures/ghost-run-fixture to a temp folder and adds the files git cannot hold.
+// Also copies tests/fixtures/ghosts-fixture for the ghost tests.
 // Tests pass the copy's path to the Analyzer as data. They never import a fixture file.
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -38,6 +39,27 @@ async function writeFile(root: string, rel: string, text: string): Promise<void>
   const file = path.join(root, rel);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, text);
+}
+
+const GHOSTS_FIXTURE = fileURLToPath(new URL("./fixtures/ghosts-fixture", import.meta.url));
+
+export type GhostsFixtureCopy = {
+  root: string; // the copy, a folder named ghosts-fixture
+  cleanup: () => Promise<void>;
+};
+
+// Copies tests/fixtures/ghosts-fixture as is. It needs no added files.
+export async function copyGhostsFixture(): Promise<GhostsFixtureCopy> {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "ghosts-fixture-"));
+  const cleanup = () => fs.rm(base, { recursive: true, force: true });
+  try {
+    const root = path.join(base, "ghosts-fixture");
+    await fs.cp(GHOSTS_FIXTURE, root, { recursive: true });
+    return { root, cleanup };
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
 }
 
 export async function copyFixture(): Promise<FixtureCopy> {
