@@ -6,13 +6,17 @@
 
 Ghost Run runs your wrong idea beside your real code. When your wrong idea is what you meant, it files the bug.
 
-**Try it:** four commands under [Run it](#run-it). Two examples, no sign-in and no API keys.
-
 Built in Kiro for Kiroween 2026, category Resurrection: it brings back BUGGY, the 1978 idea that a student's wrong answers come from a program you can run.
+
+[How it works](#how-it-works) · [Quick start](#quick-start) · [How Kiro is used](#how-kiro-is-used) · [Resurrection](#resurrection-buggy-back-from-1978) · [Claims](#claims-and-how-to-check-them) · [Under the hood](#under-the-hood) · [Documentation](#documentation)
 
 ![The home page: the real topScores beside a student's ghost, split at line 3](docs/race.png)
 
 *The home page. The real topScores runs on the left and a student's wrong idea runs on the right. The leaderboard is planted for the demo.*
+
+Vibe coding is everywhere. Then someone asks what one function returns: an interviewer, a professor, your team lead or a judge. Ghost Run turns that question into practice. Unlike quiz tools that ask a model for the answer key, it runs the code: every grade comes from a sandboxed run and every ghost is proven by two inputs where it and the real code disagree.
+
+**Try it:** four commands under [Quick start](#quick-start). Two examples, no sign-in and no API keys.
 
 ## Why
 
@@ -28,9 +32,35 @@ By September 2026, more than 40 percent of pull requests on GitHub started with 
 
 No AI model grades anything. Every grade comes from running the code.
 
-## Why it works
+## Quick start
 
-Ghost Run is built on study methods with strong evidence: in a review of 10 study techniques, practice testing was one of only two rated high ([Dunlosky et al. 2013](https://doi.org/10.1177/1529100612453266)). In a physics class, students who predicted first understood more, while just watching added nothing ([Crouch et al. 2004](https://doi.org/10.1119/1.1707018)). Your ghost beside the real code works like a refutation text: across 44 comparisons, texts that named a wrong idea and corrected it taught more than the same facts alone ([Schroeder and Kucera 2022](https://doi.org/10.1007/s10648-021-09656-z)).
+**Needs:** Node 24 or later (the tools run TypeScript files directly) and a browser. No accounts and no API keys.
+
+### 1. Install
+
+```bash
+git clone https://github.com/anandindukuri-hub/ghost-run.git
+cd ghost-run
+npm install
+```
+
+### 2. Open the website
+
+```bash
+npm run dev
+```
+
+Open http://localhost:5173. Press "Race this ghost yourself" or start with the 1978 room.
+
+### 3. Run it on your own project
+
+```bash
+npm run local -- <your project folder>
+```
+
+It serves your project at http://localhost:4317, on your own machine only (127.0.0.1). It answers only requests addressed to 127.0.0.1 or localhost on its own port, refuses any write without its X-Ghost-Run header and writes only inside tests/ghost-run and .ghost-run. Every value in the test it writes is printed by the server itself, never copied from what you typed.
+
+`npm test` runs all 842 tests.
 
 ## Two examples
 
@@ -42,19 +72,37 @@ Ghost Run is built on study methods with strong evidence: in a review of 10 stud
 
 ## How Kiro is used
 
+Kiro built Ghost Run from five specs, four steering files, one hook and a sandbox. Every grader rule started as a requirement.
+
 | Kiro feature | What it does here | Why it mattered |
 |---|---|---|
-| Specs | Five Requirements-First specs, one per slice: run-and-grade, ghosts-and-mirror, local-mode-and-flip, website-and-deploy, mock-defense-and-brief | Each grader rule (NaN, -0, key order, holes) got its own requirement and test |
-| Analyze Requirements | Run on every spec before design | Gaps surfaced before code |
+| Specs | Five Requirements-First specs, one per slice: run-and-grade, ghosts-and-mirror, local-mode-and-flip, mock-defense-and-brief and website-and-deploy. Together: 161 requirements, 984 acceptance criteria and 352 tasks done | Each grader rule (NaN, -0, key order, holes) got its own requirement and test |
+| Analyze Requirements | Run before design on the first three specs. On the first it raised 12 questions, each answered in requirements.md | Gaps surfaced before code |
 | Steering | product, tech, structure and quality, always on | "No model grades anything." reaches every request |
-| Correctness | Property test tasks made required (fast-check) | The grader holds for generated values |
+| Run all Tasks | Four of the five specs each ran as one Run all Tasks: 280 tasks in about 400 minutes | Slices were built while I wrote the next spec in a second window |
+| Property-based testing | Property test tasks made required: 61 fast-check property checks in 22 test files | One hit a real bug in Node 24's JSON.parse, already reported as [nodejs/node#66916](https://github.com/nodejs/node/issues/66916). decode now reads JSON itself |
+| Hook: engine-guard | Pre Tool Use on writes: blocks any network call, web address or outside package (so no model SDK) in src/engine | The grader can't call out |
 | Bugfix form | "My ghost's answer" writes the handoff in the three sections of Kiro's Bugfix form | Your answer is the requirement |
-| Hook: engine-guard | Pre Tool Use on writes: blocks any network call, web address or model SDK in src/engine | The grader can't call out |
 | Sandbox | .kiro/settings/sandbox.json | Kiro's own commands reach only the hosts installs need |
 
-Before claiming any hook, two checks ran on a real install: file hooks fire only on Kiro's own edits and a Pre Tool Use hook blocks with exit code 2. BUILD_JOURNAL.md has what each spec taught me, with its numbers.
+Before claiming any hook, two checks ran on a real install: file hooks fire only on Kiro's own edits and a Pre Tool Use hook blocks with exit code 2. Every spec, steering file and hook is linked under [Documentation](#documentation).
 
-**Where to look:** the five specs are in .kiro/specs (requirements.md, design.md and tasks.md each), the four steering files in .kiro/steering, the engine guard hook in .kiro/hooks and the sandbox rules in .kiro/settings.
+## Resurrection: BUGGY, back from 1978
+
+BUGGY's idea comes back for code: a wrong answer explained by a small program you can run.
+
+| BUGGY, 1978 | Ghost Run, 2026 |
+|---|---|
+| A student's answers to subtraction problems | Your predictions for real functions in a repo |
+| A wrong answer comes from a bug: a small program you can run | A wrong answer comes from your ghost: the same function with one changed line |
+| Bugs from a catalogue, such as "borrow without decrement" (Brown and VanLehn, 1980) | Ghost rules for common wrong ideas, such as "sort() compares numbers" |
+| A bug is named when it explains a student's answers | A ghost is named when it matches two of your wrong answers, after two inputs prove it differs from the code |
+
+New in 2026: when your ghost is what the code should do, Ghost Run files the bug for Kiro.
+
+## Why it works
+
+Ghost Run is built on study methods with strong evidence: in a review of 10 study techniques, practice testing was one of only two rated high ([Dunlosky et al. 2013](https://doi.org/10.1177/1529100612453266)). In a physics class, students who predicted first understood more, while just watching added nothing ([Crouch et al. 2004](https://doi.org/10.1119/1.1707018)). Your ghost beside the real code works like a refutation text: across 44 comparisons, texts that named a wrong idea and corrected it taught more than the same facts alone ([Schroeder and Kucera 2022](https://doi.org/10.1007/s10648-021-09656-z)).
 
 ## Claims and how to check them
 
@@ -73,6 +121,15 @@ Before claiming any hook, two checks ran on a real install: file hooks fire only
 
 ## Under the hood
 
+```mermaid
+flowchart LR
+  repo["Your TypeScript repo"] --> analyzer["Analyzer: runs each function and proves each ghost"]
+  analyzer --> race["Predict, then race your ghost"]
+  race --> beat["The code's answer: beat your ghost"]
+  race --> flip["My ghost's answer: a failing test and a Kiro Bugfix handoff"]
+  flip --> kiro["Kiro fixes the code"]
+```
+
 **One table runs it.** For each function the analyzer builds a table: rows are inputs, columns are the real code and each ghost. Every cell is a sandboxed run. The picker, the fit and the bug report all read it.
 
 **The sandbox.** Your function runs in QuickJS, a small JavaScript engine compiled to WebAssembly, inside a Web Worker in your tab. Each run gets a fresh QuickJS context, a 2 second deadline, 64 MB of memory, a 96 KB stack and no network, files, timers or DOM. The clock is frozen and random is seeded.
@@ -85,29 +142,25 @@ Before claiming any hook, two checks ran on a real install: file hooks fire only
 
 **The flip.** When your wrong idea is what you meant, Ghost Run writes a failing test and a report in Kiro's Bugfix format: each input where you answered like your ghost, what the code does there, what you meant and every input where the fix must change nothing. The ghost already ran on all of them. Its one line change arrives passing every row.
 
-**Kiro.** Kiro built Ghost Run from five specs written as EARS requirements. Its 842 tests include 61 fast-check property checks. A Pre Tool Use hook blocks any agent write that would put a network call or a model SDK into src/engine.
+### Project layout
 
-## Run it
-
-Needs Node 24 or later. The tools run TypeScript files directly.
-
-```bash
-git clone https://github.com/anandindukuri-hub/ghost-run.git
-cd ghost-run
-npm install
-npm run dev
-```
-
-Then open http://localhost:5173. The home page has both examples. `npm test` runs all 842 tests.
-
-On your own TypeScript project: `npm run local -- <your project folder>` serves it at http://localhost:4317, on your own machine only (127.0.0.1). It answers only requests addressed to 127.0.0.1 or localhost on its own port, refuses any write without its X-Ghost-Run header and writes only inside tests/ghost-run and .ghost-run. Every value in the test it writes is printed by the server itself, never copied from what you typed.
+| Path | What's inside |
+|---|---|
+| src/engine | The sandbox, the grader, the fit and picker, the ghost rules and the brief. No network and no model |
+| src/player | The website's screens: home, the function list, the function screen, the mirror, the flip, the planted bug and the brief |
+| tools | The analyzer, the local mode server, the example builder and the engine guard hook's script |
+| tests | Tests for the tools and the server. Engine and screen tests sit beside their files in src |
+| public/examples | The website's example packs |
+| examples/inputs | Prepared inputs for the example repo |
+| .kiro | The five specs, the four steering files, the engine guard hook and the sandbox settings |
+| docs | The README's images |
 
 ## Limits
 
 - TypeScript and JavaScript only.
 - Version 1 runs pure functions: no network, files, async, Intl, local time or package calls. Every other function stays read only and says why.
 - Inputs are prepared or generated for number, string, boolean and array parameters. There's no box to type your own input yet.
-- The flip's test is a vitest test of an exported function. Without vitest, Ghost Run shows the install line and writes nothing. A function that isn't exported gets only the handoff and the line "This test needs <function> exported from <file>."
+- The flip's test is a vitest test of an exported function. Without vitest, Ghost Run shows the install line and writes nothing. A function that isn't exported gets only the handoff and the line `This test needs <function> exported from <file>.`
 - The website's CrossCheck example holds three functions: two under Start here plus the planted leaderboard.
 - Six ghost rules so far, such as "sort() compares numbers", plus two for the 1978 room.
 - The demo's leaderboard and guest counter are planted and labeled everywhere they show.
@@ -132,6 +185,14 @@ On your own TypeScript project: `npm run local -- <your project folder>` serves 
 
 CrossCheck, an app I built in October, is used as an example repo. The demo's leaderboard and guest counter in it are planted. Built on quickjs-emscripten (MIT), esbuild, Vite, React, vitest and fast-check.
 
+## Documentation
+
+- [BUILD_JOURNAL.md](BUILD_JOURNAL.md): the build spec by spec, with what surprised me and the numbers
+- [.kiro/specs](.kiro/specs): the five specs, each with requirements.md, design.md and tasks.md
+- [.kiro/steering](.kiro/steering): product, tech, structure and quality
+- [.kiro/hooks/engine-guard.json](.kiro/hooks/engine-guard.json) and [tools/engine-guard.ts](tools/engine-guard.ts): the hook and its script
+- [.kiro/settings/sandbox.json](.kiro/settings/sandbox.json): what Kiro's own commands may reach
+
 ## License
 
-MIT. See LICENSE.
+MIT. See [LICENSE](LICENSE).
