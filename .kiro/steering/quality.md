@@ -61,3 +61,17 @@ Never show or store absolute paths, user names, emails or anything outside the a
 - npm test, npx --no-install tsc -b and npm run lint pass.
 - The spec's acceptance checks pass by hand.
 - No TODO left in shipped code.
+
+
+## The home page (launch layout)
+- The home page is the launch layer: laid out like an Apple product page in the launch look above. One idea per section, centered, with plenty of black. Every other screen keeps the app look.
+- The first screen, top to bottom: the ghost mark at 80 px with its trail, HEADLINE as the title, ONE_LINE at 28 px in the soft color, the replay's caption at 16 px in the muted color, the replay as the product shot (the mirror with each side's result under it), then "Race this ghost yourself" as the page's one filled pill with its line under it at 14 px in the muted color. When TAGLINE is set, it sits under the title at 28 px in the text color and ONE_LINE drops to 20 px. At 1152 by 720 the first screen shows all of it with no scrolling.
+- The title adds one size to the type in Design tokens, for the home page only: 80 px (56 px under 900 px wide), weight 600, letter spacing -0.03em, line height 1.05 and a soft glow (text-shadow 0 0 40px of white at 22 percent).
+- The replay sits on a panel with a soft light under it: a blurred radial gradient of white at 16 percent. A second radial light of white at 9 percent sits behind the top of the first screen. The title's glow and these two lights join the glow list in Design tokens, for the home page only.
+- Below the first screen, each section starts 120 px lower (the home page's one extra space). The home page is the one screen that scrolls: its first screen fits and the sections below it scroll.
+- The next section opens with the link "New to code? Start with the 1978 room." at 28 px.
+- Then the two example cards side by side (one column under 900 px). Each card is one link: a panel 160 px tall with 32 px padding, its name at 28 px, its line in the soft color and a round arrow on the right. The 1978 card wears the 1978 room's green.
+- The top bar is the same frosted bar as on the other screens, with About on the right. On the website, the mark and "Ghost Run" in the top bar and in the function list's large title open the home page. The About panel uses the same panels: its 4 steps sit as numbered rows in one rounded group, like the function list.
+- A thin footer ends the page: a hairline, then the mark at 18 px and "Ghost Run" in the muted color.
+- Motion: the big mark floats 6 px up and back once, over 4 seconds, as the page opens. The replay's race plays once when the page opens. Each section below the first screen fades up 16 px over 600 ms, once, as it scrolls into view. The first screen never waits for a reveal. "Race this ghost yourself" works the moment it shows. With prefers-reduced-motion nothing moves: the mark rests and every section simply shows.
+- The beginner adds on the function screen keep the app look. "Not sure? Pick one." and every choice are equal clear pills with values in the code font. No choice looks like the right one. The guess line is 14 px in the soft color. The purpose line is 14 px in the muted color on the name row after the file.
