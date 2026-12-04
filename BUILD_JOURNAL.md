@@ -7,3 +7,13 @@
 - The spec line that shaped it: every run gets a fresh QuickJS context with a time limit and a 96 KB stack. A student's code can loop forever or recurse too deep and the page keeps working.
 - What surprised me: the round trip property test found a real bug in Node 24's JSON.parse (nodejs/node#66916). Some escaped one character keys came back wrong. decode now reads JSON itself and a test guards the exact case.
 - Numbers: tests passing 103, functions found 424 (155 run, 269 read), credits left 2325.
+
+## Fri Dec 4, 4:10 AM to 6:15 AM (spec 2: ghosts and the mirror)
+- The spec line that shaped it: a ghost is named only when it fits at least two of the student's wrong answers. One wrong answer is a slip. Two that a single wrong rule explains are an idea.
+- What surprised me: Run all Tasks marked the task 11 checkpoint done without stopping for my hand check. I ran those checks in the app afterward and they passed.
+- Numbers: tests passing 302 (103 after spec 1). The analyzer proved 11 ghosts and dropped 28 across 424 CrossCheck functions. Run all Tasks took 95 minutes for 64 tasks on High. Credits left 1800. 
+
+## Fri Dec 4, 6:15 AM to 8:00 AM (spec 3: local mode and the flip)
+- The spec line that shaped it: the bug handoff uses the three sections of Kiro's Bugfix form (Current Behavior, Expected Behavior and Unchanged Behavior). The file Ghost Run writes is ready for a Kiro bugfix spec.
+- What surprised me: one server test failed at random. The server answered a 1 MB upload with 413 and closed the connection while the test was still sending. Sometimes the reset beat the answer. Kiro changed the test to send only the size header. Kiro's own sandbox can't open a port. The server tests ran in Terminal instead: 10 of 10 runs passed.
+- Numbers: tests passing 486 (302 after spec 2). Run all Tasks took 67 minutes for 53 tasks on High. Credits left 1400.
