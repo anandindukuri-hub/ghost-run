@@ -22,7 +22,7 @@ Rules for every task:
 
 ## Tasks
 
-- [ ] 1. Check that the run-and-grade and ghosts-and-mirror slices are in place
+- [x] 1. Check that the run-and-grade and ghosts-and-mirror slices are in place
   - Check that these files exist: `src/engine/types.ts`, `src/engine/encode.ts`, `src/engine/grade.ts`, `src/engine/invisible.ts`, `src/engine/fit.ts`, `tools/analyze.ts`, `tools/parse.ts`, `tools/pack.ts`, `tools/node-sandbox.ts`, `src/player/FunctionScreen.tsx`, `src/player/FunctionList.tsx`, `src/player/pack.ts`, `src/player/runner.ts`, `src/player/sandbox.worker.ts`, `src/player/showValue.ts` and `tests/value-arb.ts`.
   - Check that `src/engine/fit.ts` exports `Attempt` and `fit` and that the `My ghost's answer` screen from the ghosts-and-mirror task 10.3 shows `Then the code holds your wrong idea too.` with the ghost's Changed line.
   - Check that `tools/parse.ts` records `exportName` for each top-level function, that `tools/pack.ts` exports `repoNameOf` and `assertNoPrivatePaths` and that `tools/node-sandbox.ts` exports `readTypedAnswer`.
@@ -31,13 +31,13 @@ Rules for every task:
   - Run `npm test`, `npx --no-install tsc -b` and `npm run lint`. If any fails, stop and tell the user. This task installs nothing and changes no file.
   - _Requirements: 27.2, 27.3_
 
-- [ ] 2. Build the Value_Printer
-  - [ ] 2.1 Export `isInvisible(ch: string): boolean` from `src/engine/invisible.ts`
+- [x] 2. Build the Value_Printer
+  - [x] 2.1 Export `isInvisible(ch: string): boolean` from `src/engine/invisible.ts`
     - Test one character against the existing private `INVISIBLE` expression. Keep `showInvisible` and its marker table unchanged.
     - This adds one export and changes no behavior.
     - _Requirements: 22.3_
 
-  - [ ] 2.2 Create `src/engine/literal.ts` with `printValue`, `holdsFunction` and `printString`
+  - [x] 2.2 Create `src/engine/literal.ts` with `printValue`, `holdsFunction` and `printString`
     - Import only `FN_VALUE` from `encode.ts` and `isInvisible` from `invisible.ts`.
     - Print every value kind with the exact forms in the design's Value_Printer table: `undefined`, `null`, booleans, finite numbers with `String(n)`, `-0`, `NaN`, `Infinity`, `-Infinity`, `BigInt` with the `n` suffix, strings, arrays, arrays with holes (an empty slot per hole and one more comma for a hole at the end), Plain objects, `Map`, `Set` and `Date` (`new Date(<getTime()>)` or `new Date(NaN)`).
     - Join items with `, `. An object key that matches `/^[A-Za-z_$][A-Za-z0-9_$]*$/` prints bare, `__proto__` prints as `["__proto__"]` and every other key prints with `printString`.
@@ -46,14 +46,14 @@ Rules for every task:
     - A value that holds a cycle is out of scope. Add no cycle check.
     - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.5, 22.8, 27.1_
 
-  - [ ] 2.3 Write the property test for the round trip
+  - [x] 2.3 Write the property test for the round trip
     - **Property 1: Value printing round trip**
     - In `src/engine/literal.test.ts`. For each value `v` from `tests/value-arb.ts`, read `printValue(v)` inside QuickJS with `readTypedAnswer` from `tools/node-sandbox.ts`, decode the result and assert `grade` reports it equal to `v`. This is the same path the answer reader property uses.
     - Leave out values that hold `FN_VALUE`, which Property 3 covers.
     - At least 100 iterations, with the tag comment `Feature: local-mode-and-flip, Property 1: Value printing round trip`.
     - **Validates: Requirements 22.2, 22.5, 22.6, 25.6**
 
-  - [ ] 2.4 Write the property test for printed strings
+  - [x] 2.4 Write the property test for printed strings
     - **Property 2: A printed string is one line with every invisible escaped**
     - In `src/engine/literal.test.ts`. Generate strings that mix plain text, every named invisible character, U+2028, U+2029, lone surrogates, code points past U+FFFF, double quotes and backslashes.
     - Assert `printValue(s)` holds no raw Invisible character and no raw lone surrogate, so it stays on one line. Read it back inside QuickJS through `tools/node-sandbox.ts` and assert `grade` reports it equal to `s`.
@@ -66,15 +66,15 @@ Rules for every task:
     - `"wait…"` stays readable. `FN_VALUE` throws a `TypeError`.
     - _Requirements: 22.2, 22.4, 22.5_
 
-- [ ] 3. Build the Flip_Writer
-  - [ ] 3.1 Create `src/engine/flip.ts` with its types, its path helpers and `splitInputs`
+- [x] 3. Build the Flip_Writer
+  - [x] 3.1 Create `src/engine/flip.ts` with its types, its path helpers and `splitInputs`
     - Import only `literal.ts`, `encode.ts`, `grade.ts`, `types.ts` and the `Attempt` type from `fit.ts`.
     - Export `FlipRequest`, `FlipFile`, `FlipReply`, `StateBody`, `Split`, `FlipFacts`, `FlipTexts` and `FUNCTION_VALUE` as design.md types them.
     - Export `testPath`, `handoffPath`, `importPath`, `inputText` and `isIdentifier`. `importPath` is pure string work on the forward slash `Room.file`: drop the last extension, build the relative path from `tests/ghost-run/` and add `./` when it does not start with `.`. `inputText` is `args.map(printValue).join(", ")`. `isIdentifier` tests `/^[A-Za-z_$][A-Za-z0-9_$]*$/`.
     - `splitInputs(room, ghost, answers)` decodes each needed `Room.outputs` and `Ghost.outputs` entry with `decode`. An index is Matched when the student answered it, its `Ghost.outputs` entry is not `null`, `grade` reports the answer equal to the ghost's result and `grade` reports the answer different from the code's result. An index is Unchanged when it is not Matched, its `Ghost.outputs` entry is not `null` and `grade` reports the ghost's result equal to the code's result. Both lists are in input order. It throws when a needed stored output cannot be decoded.
     - _Requirements: 8.3, 11.5, 23.1, 23.2, 27.1_
 
-  - [ ] 3.2 Add `buildFlip` with the Test_File text to `src/engine/flip.ts`
+  - [x] 3.2 Add `buildFlip` with the Test_File text to `src/engine/flip.ts`
     - Check every value to print first with `holdsFunction`: each argument of every index in `split`, each matched answer and each needed `Room.outputs` value. If one holds a function, return `{ ok: false, message: FUNCTION_VALUE }` and no text.
     - Write the Test_File text as the design's Data Models shows: `import { describe, expect, it } from "vitest";`, then `import { <name> } from <printString(importPath(Room.file))>;`, then one `describe` named `Room.name` with one `it` per Matched_Input in input order named `printString(<name> + " gets " + inputText)`, with `it` blocks separated by one blank line.
     - Use `toBeCloseTo(<printValue(answer)>, 9)` only when the answer is a number with `Number.isFinite` true and `Number.isInteger` false. Use `toEqual(<printValue(answer)>)` for every other answer.
@@ -82,7 +82,7 @@ Rules for every task:
     - Return the handoff text as an empty string for now. Task 3.3 fills it in.
     - _Requirements: 8.8, 12.3, 22.7, 23.1, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8_
 
-  - [ ] 3.3 Add the Handoff_File text to `buildFlip` in `src/engine/flip.ts`
+  - [x] 3.3 Add the Handoff_File text to `buildFlip` in `src/engine/flip.ts`
     - Write `# Bugfix Requirements Document`, then `## Introduction` with `<name> in <file> does not return what its author meant on the inputs below. Ghost Run wrote this from the author's answers.`
     - Write `## Bug Analysis` with `### Current Behavior (Defect)`, `### Expected Behavior (Correct)` and `### Unchanged Behavior (Regression Prevention)` in that order. Each numbered line is its own paragraph with a blank line between lines (design Decision 15).
     - Current: `1.<n> WHEN <name> gets <Input_Text> THEN the system returns <actual>.` per Matched_Input. Expected: `2.<n> WHEN <name> gets <Input_Text> THEN the system SHALL return <answer>.` per Matched_Input. Unchanged: `3.<n> WHEN <name> gets <Input_Text> THEN the system SHALL CONTINUE TO return <result>.` per Unchanged_Input. Each list is in input order and counts from 1.
@@ -91,21 +91,21 @@ Rules for every task:
     - Write only `Room.file`, which is repo relative. Use only line feeds and end with exactly one line feed.
     - _Requirements: 8.8, 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 24.8, 24.9, 24.10_
 
-  - [ ] 3.4 Create the flip arbitrary in `tests/flip-arb.ts`
+  - [x] 3.4 Create the flip arbitrary in `tests/flip-arb.ts`
     - Build a Room with tier `"run"`, an identifier `name`, a repo relative `file`, `inputs` as argument list literals and `outputs` encoded with `encode`. Build a Ghost with a result or a throw (`null`) per input in `Ghost.outputs`, a `line` and `before` and `after` texts.
     - Build a map of answered inputs to decoded answers, mixing answers equal to the ghost, equal to the code and different from both. Build the decoded argument arrays for every input.
     - Draw values from `tests/value-arb.ts` so ghost results and real results agree on some inputs and differ on others.
     - It lives in `tests/` because the engine guard blocks a fast-check import in a non test engine file.
     - _Requirements: 25.6_
 
-  - [ ] 3.5 Write the property test for function values
+  - [x] 3.5 Write the property test for function values
     - **Property 3: A value that holds a function is refused**
     - In `src/engine/flip.test.ts`. Inject `FN_VALUE` at the top level and nested inside arrays, objects, `Map` and `Set` values from the arbitrary. Assert `holdsFunction` is true and `buildFlip` returns `{ ok: false, message: "A test cannot check a function value." }` when the value sits in an argument, a matched answer or a needed real result.
     - Assert `holdsFunction` is false for every value `tests/value-arb.ts` makes.
     - At least 100 iterations, with the tag comment `Feature: local-mode-and-flip, Property 3: A value that holds a function is refused`.
     - **Validates: Requirements 22.7**
 
-  - [ ] 3.6 Write the property test for the Matched and Unchanged sets
+  - [x] 3.6 Write the property test for the Matched and Unchanged sets
     - **Property 4: The flip texts follow the Matched and Unchanged sets**
     - In `src/engine/flip.test.ts`, over `tests/flip-arb.ts`. Recompute the Matched and Unchanged sets in the test with `grade` and assert `splitInputs` gives exactly those, in input order.
     - When there is at least one Matched input, assert the handoff holds one `THEN the system returns` line and one `THEN the system SHALL return` line per Matched input, numbered `1.1`, `1.2` and `2.1`, `2.2` in input order.
@@ -113,20 +113,20 @@ Rules for every task:
     - At least 100 iterations, with the tag comment `Feature: local-mode-and-flip, Property 4: The flip texts follow the Matched and Unchanged sets`.
     - **Validates: Requirements 11.5, 24.3, 24.4, 24.5, 24.6**
 
-  - [ ] 3.7 Write the property test for the matcher
+  - [x] 3.7 Write the property test for the matcher
     - **Property 5: The matcher fits the answer**
     - In `src/engine/flip.test.ts`, over `tests/flip-arb.ts` with answers that include finite non integers, integers, `NaN`, `Infinity`, `-Infinity`, `BigInt` values, strings, arrays and Plain objects.
     - For each Matched input, assert its `expect` line uses `toBeCloseTo(<printValue(answer)>, 9)` exactly when `Number.isFinite` is true and `Number.isInteger` is false. Every other answer gets `toEqual(<printValue(answer)>)` with no `toBeCloseTo`.
     - At least 100 iterations, with the tag comment `Feature: local-mode-and-flip, Property 5: The matcher fits the answer`.
     - **Validates: Requirements 23.5, 23.6**
 
-  - [ ] 3.8 Write the property test for the fence
+  - [x] 3.8 Write the property test for the fence
     - **Property 6: The fence clears the longest backtick run**
     - In `src/engine/flip.test.ts`. Generate `Ghost.before` and `Ghost.after` with runs of backticks of any length. Assert each fence in the Suggested Fix is at least three backticks and longer than the longest run in either text. Assert both blocks open and close with the same fence.
     - At least 100 iterations, with the tag comment `Feature: local-mode-and-flip, Property 6: The fence clears the longest backtick run`.
     - **Validates: Requirements 24.8**
 
-  - [ ] 3.9 Write the writer tests in `src/engine/flip.test.ts`
+  - [x] 3.9 Write the writer tests in `src/engine/flip.test.ts`
     - Check text only. Write no file.
     - The `topScores` worked check from design.md, with `Room.file` `src/lib/leaderboard.ts`: the import `import { topScores } from "../../src/lib/leaderboard";`, the expect line `expect(topScores([10, 9, 2])).toEqual([10, 9, 2]);`, the lines `1.1 WHEN topScores gets [10, 9, 2] THEN the system returns [9, 2, 10].` and `2.1 WHEN topScores gets [10, 9, 2] THEN the system SHALL return [10, 9, 2].`, the four `3.<n>` lines and the Suggested Fix with `- File: src/lib/leaderboard.ts`, `- Ghost rule: sort-numeric` and `- Change line 3 from:`.
     - A `topScores` Room with no Unchanged_Input still holds `### Unchanged Behavior (Regression Prevention)` followed by exactly the line `3.1 WHEN topScores gets an input whose result is already correct THEN the system SHALL CONTINUE TO return that result.`
@@ -137,13 +137,13 @@ Rules for every task:
     - Required, because Requirement 25 names these tests.
     - _Requirements: 23.1, 23.2, 23.7, 24.6, 24.9, 25.1, 25.2, 25.3, 25.4, 25.5, 25.7, 25.8, 25.9, 25.10_
 
-- [ ] 4. Checkpoint: the engine writes the flip texts
+- [x] 4. Checkpoint: the engine writes the flip texts
   - Run `npm test`, `npx --no-install tsc -b` and `npm run lint`. Fix what fails. `tests/engine-guard.test.ts` passes with `literal.ts` and `flip.ts` in place.
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 27.1_
 
-- [ ] 5. Build the request checks and the `dist/` helpers
-  - [ ] 5.1 Create `tools/local-checks.ts`
+- [x] 5. Build the request checks and the `dist/` helpers
+  - [x] 5.1 Create `tools/local-checks.ts`
     - Export `isOwnHost`, `postAllowed`, `MAX_BODY` and `readJsonBody` as design.md types them.
     - `isOwnHost(host, port)` is true only for the exact texts `127.0.0.1:<port>` and `localhost:<port>`. A missing header is false.
     - `postAllowed(contentType, ghostRun)` takes the media type as the part before the first `;`, trimmed and lower cased. It is true only when that is `application/json` and `ghostRun` is exactly `1`.
@@ -151,20 +151,20 @@ Rules for every task:
     - Use only Node built in modules.
     - _Requirements: 6.1, 6.3, 7.1, 7.2, 7.3, 7.5, 7.6, 27.2_
 
-  - [ ] 5.2 Write the property test for the host check
+  - [x] 5.2 Write the property test for the host check
     - **Property 8: The host check accepts only the server's own address**
     - In `tests/local-checks.test.ts`. Generate host texts and ports, including the two own forms, other hosts, other ports, a missing header and own forms with a leading or trailing character. Assert `isOwnHost` is true exactly for `127.0.0.1:<port>` and `localhost:<port>` with the same port.
     - At least 100 iterations, with the tag comment `Feature: local-mode-and-flip, Property 8: The host check accepts only the server's own address`.
     - **Validates: Requirements 6.1, 6.3**
 
-  - [ ] 5.3 Write the property test for the post check
+  - [x] 5.3 Write the property test for the post check
     - **Property 9: The post check accepts only JSON with the page's header**
     - In `tests/local-checks.test.ts`. Generate content types in mixed case with and without parameters such as `; charset=utf-8`. Also generate other media types. Generate header values including `1`, missing and others.
     - Assert `postAllowed` is true exactly when the media type before any parameter is `application/json` and the header is exactly `1`.
     - At least 100 iterations, with the tag comment `Feature: local-mode-and-flip, Property 9: The post check accepts only JSON with the page's header`.
     - **Validates: Requirements 7.1, 7.2, 7.3**
 
-  - [ ] 5.4 Create `tools/dist.ts`
+  - [x] 5.4 Create `tools/dist.ts`
     - Export `needsBuild`, `distIsOld`, `buildWebApp`, `distFile` and `contentType` as design.md types them.
     - `needsBuild(indexMtime, srcMtimes)` is true when `indexMtime` is `null` or any source time is greater than it.
     - `distIsOld(ghostRunRoot)` walks `src/` with `lstat`, takes each regular file's `mtimeMs` and calls `needsBuild` with the time of `dist/index.html` or `null` when it is missing.
@@ -173,13 +173,13 @@ Rules for every task:
     - `contentType` maps `.html`, `.js`, `.css`, `.svg`, `.json`, `.png`, `.ico`, `.wasm`, `.txt` and `.map`. Text types get `; charset=utf-8`. Anything else is `application/octet-stream`.
     - _Requirements: 2.1, 2.2, 2.3, 4.2, 4.3, 4.5, 4.6_
 
-  - [ ] 5.5 Write the property test for the build check
+  - [x] 5.5 Write the property test for the build check
     - **Property 10: The build check fires exactly when the app is missing or old**
     - In `tests/dist.test.ts`. Generate lists of source times and an index time or `null`. Assert `needsBuild` is true when the index is `null` and otherwise exactly when some source time is greater than the index time.
     - At least 100 iterations, with the tag comment `Feature: local-mode-and-flip, Property 10: The build check fires exactly when the app is missing or old`.
     - **Validates: Requirements 2.1, 2.2, 2.3**
 
-  - [ ] 5.6 Write the property test for served files
+  - [x] 5.6 Write the property test for served files
     - **Property 11: A served file never escapes dist**
     - In `tests/dist.test.ts`. Build a `dist` tree in a temp folder with `fs.mkdtemp` under `os.tmpdir()`: an `index.html`, a file in a subfolder, an empty subfolder and a symbolic link that leads to a file outside `dist`. Generate request paths from those names, `..` segments, encoded characters such as `%2e%2e`, bad escapes and missing names.
     - Assert `distFile` returns `null` or a path whose Real path is inside the Real path of `dist` and names a regular file. A folder, a missing file and the outside link always give `null`.
@@ -187,8 +187,8 @@ Rules for every task:
     - At least 100 iterations, with the tag comment `Feature: local-mode-and-flip, Property 11: A served file never escapes dist`.
     - **Validates: Requirements 4.2, 4.3, 4.5, 4.6**
 
-- [ ] 6. Build the write safety and the State_File
-  - [ ] 6.1 Create `tools/safe-write.ts` with `planWrites` and `writePlanned`
+- [x] 6. Build the write safety and the State_File
+  - [x] 6.1 Create `tools/safe-write.ts` with `planWrites` and `writePlanned`
     - Export `Planned`, `Plan`, `planWrites` and `writePlanned` as design.md types them. `root` is the Real path of the Analyzed_Repo taken once at start. The allowed folders are `root/tests/ghost-run` and `root/.ghost-run`.
     - `planWrites(root, rels)` runs the four steps in the design's write checks for every file of the request before it returns. It creates nothing.
       - Walk the parts from `root` and `lstat` each folder part that exists. A symbolic link or a part that is not a folder gives a refusal. Only parts below `root` are checked, so a link above it such as `/var` on macOS never refuses. The first missing part and those after it are the missing folders.
@@ -199,7 +199,7 @@ Rules for every task:
     - `writePlanned(plan, texts)` makes each missing folder with one `fs.mkdirSync` per part and no `recursive`. It opens each target with `O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW` and mode `0o644` and writes the UTF-8 text. It stops at the first failure and returns the repo relative paths it wrote.
     - _Requirements: 8.1, 8.2, 8.4, 8.5, 8.6, 8.8, 8.9, 8.11, 8.12, 8.13, 8.14, 8.15, 8.16, 12.5_
 
-  - [ ] 6.2 Write the property test for the write safety
+  - [x] 6.2 Write the property test for the write safety
     - **Property 7: A write never lands outside the two allowed folders**
     - In `tests/safe-write.test.ts`. Build a repo tree in a temp folder with `fs.mkdtemp` under `os.tmpdir()`. Take its Real path once as `root`. Generate trees where `tests`, `tests/ghost-run`, `.ghost-run` and `.ghost-run/bugs` are missing, real folders, files or symbolic links to a folder outside the repo. Each target file is missing, a regular file or a link.
     - Generate `Room.name` values that are identifiers and values that are not. Build the targets with `testPath`, `handoffPath` and `.ghost-run/state.json`. Refuse a non identifier name with `isIdentifier` before `planWrites`, as the server does.
@@ -209,33 +209,33 @@ Rules for every task:
     - At least 100 iterations, with the tag comment `Feature: local-mode-and-flip, Property 7: A write never lands outside the two allowed folders`.
     - **Validates: Requirements 8.2, 8.3, 8.4, 8.9, 8.11, 8.12, 8.13, 8.15, 8.16**
 
-  - [ ] 6.3 Create `tools/state-file.ts`
+  - [x] 6.3 Create `tools/state-file.ts`
     - Export `StateContext`, `RoomEntry`, `validState`, `mergeState` and `handleState` as design.md types them.
     - `validState(pack, body)` applies every check in Requirement 9.6: the `roomId` names a Room, each `Attempt.index` is an integer position in `Room.inputs`, `answer` and `real` are strings that decode, `ghosts` is an array of strings or `null` with the length of the Room's ghosts and every rule id in `ghosts` and `beaten` names a Ghost of that Room. It rebuilds each Attempt from its four fields only.
     - `mergeState(oldText, repoName, roomId, entry)` keeps every other entry when the old text has the shape `{ repo, rooms }` with three arrays per entry. Otherwise it starts from no entries. Entries are merged in a `Map`. It writes `repo` as the Repo_Folder_Name and returns `JSON.stringify(state, null, 2) + "\n"`.
     - `handleState(ctx, body)` returns 400 and writes nothing when `validState` fails. It checks `.ghost-run/state.json` with `planWrites` before it reads the old file, then reads, merges, runs `assertNoPrivatePaths` and writes with `writePlanned`, all in sync calls. It returns 200 `{ "ok": true }`.
     - _Requirements: 8.1, 8.9, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 15.1_
 
-  - [ ] 6.4 Write the property test for the state merge
+  - [x] 6.4 Write the property test for the state merge
     - **Property 12: Saving one function's state keeps the others**
     - In `tests/state-file.test.ts`. Generate a valid posted entry and a prior State_File text. Some prior texts hold entries for several room ids. Others do not have the shape.
     - Assert `mergeState` holds the posted entry and sets `repo` to the Repo_Folder_Name. When the prior text has the shape, every other prior entry stays unchanged. When it does not, the result holds only the posted entry.
     - At least 100 iterations, with the tag comment `Feature: local-mode-and-flip, Property 12: Saving one function's state keeps the others`.
     - **Validates: Requirements 9.3, 9.4, 9.5**
 
-  - [ ] 6.5 Write `validState` edge tests in `tests/state-file.test.ts`
+  - [x] 6.5 Write `validState` edge tests in `tests/state-file.test.ts`
     - A bad `roomId`, an out of range `index`, an `answer` that does not decode, a `ghosts` length that does not match the Room's ghost count and a rule id that names no Ghost each give `null`.
     - Extra fields on a posted Attempt do not reach the stored entry.
     - _Requirements: 9.6, 9.7_
 
-- [ ] 7. Build the flip request handler
-  - [ ] 7.1 Create `tools/flip-request.ts` with `hasVitest`, `isExported` and the two messages
+- [x] 7. Build the flip request handler
+  - [x] 7.1 Create `tools/flip-request.ts` with `hasVitest`, `isExported` and the two messages
     - Export `INSTALL_LINE` as `npm install --save-dev vitest` and `notExportedMessage(room)` as `This test needs <Room.name> exported from <Room.file>.`
     - `hasVitest(root)` reads `<root>/package.json` as JSON and is true when `vitest` is in `dependencies` or `devDependencies`. A missing or unreadable file is false.
     - `isExported(root, room)` reads `root/Room.file` and calls `parseFile` from `tools/parse.ts`, which uses `ts.createSourceFile` with no type checking. It is true when the parsed function named `Room.name` has `exportName === Room.name`. A default only export and a file that cannot be read are false.
     - _Requirements: 13.1, 13.3, 14.1, 14.2_
 
-  - [ ] 7.2 Add `handleFlip` to `tools/flip-request.ts`
+  - [x] 7.2 Add `handleFlip` to `tools/flip-request.ts`
     - Export `FlipContext`, `Handled` and `handleFlip` as design.md types them. Run the checks in the order of design Decision 3. The first one that fails decides the response. The same order runs for `write: false` and `write: true`.
       1. The request shape and Requirement 11.6: field types, a Room with tier `"run"` and `outputs`, a Ghost with that `rule` and `outputs`, each `index` in range and once, each `answer` decodes. Else 400.
       2. `isIdentifier(Room.name)`, else 400.
@@ -250,14 +250,14 @@ Rules for every task:
     - Every value in both files comes from the decoded values through `buildFlip`. Every path in a response is repo relative. Error bodies are short JSON that name no path.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.7, 8.9, 8.15, 8.16, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 13.1, 13.2, 14.1, 14.4, 15.1, 15.2, 15.3, 15.4, 15.5, 22.7_
 
-  - [ ] 7.3 Write `isExported` and `hasVitest` tests in `tests/flip-request.test.ts`
+  - [x] 7.3 Write `isExported` and `hasVitest` tests in `tests/flip-request.test.ts`
     - Write each sample repo into a temp folder with `fs.mkdtemp` and delete it when done.
     - `isExported`: `export function f`, `export const f = ...` and `export { f }` are Exported. `export { f as g }` under the room name `f`, a default only export and a plain function are not.
     - `hasVitest`: vitest in `dependencies`, in `devDependencies`, absent, a missing `package.json` and an unreadable `package.json`.
     - _Requirements: 13.3, 14.2_
 
-- [ ] 8. Build the Local_Server
-  - [ ] 8.1 Create `tools/local.ts` with `startServer`
+- [x] 8. Build the Local_Server
+  - [x] 8.1 Create `tools/local.ts` with `startServer`
     - Export `LOCAL_PORT` (4317), `ServerOptions`, `LocalServer` and `startServer` as design.md types them.
     - Take `fs.realpathSync(repoPath)` once as `root` and use it for every write check. Find the Repo_Folder_Name with `repoNameOf` from `tools/pack.ts`.
     - Build a `node:http` server that listens on `127.0.0.1` only and reads its port from `server.address()` after `listen`, so a test on port 0 checks against the port it got. Reject with the listen error, such as `EADDRINUSE`.
@@ -266,7 +266,7 @@ Rules for every task:
     - Every response sets `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` and no `Access-Control-Allow-` header. Error bodies are short JSON such as `{ "error": "Not found." }` that name no path.
     - _Requirements: 3.1, 3.4, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 5.1, 5.2, 6.1, 6.2, 6.3, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 8.10, 9.1, 15.1, 15.2, 27.2_
 
-  - [ ] 8.2 Add `main()` to `tools/local.ts`, the `UNEXPECTED` export and the `local` script
+  - [x] 8.2 Add `main()` to `tools/local.ts`, the `UNEXPECTED` export and the `local` script
     - In `tools/analyze.ts`, export the existing line `The Analyzer stopped with an unexpected error.` as `UNEXPECTED` if task 1 found it is not exported. Change no behavior.
     - Run `main()` only when the file is run directly, the same way `tools/analyze.ts` does. Find the Ghost Run folder from `import.meta.url`.
     - With no repo folder, print `Give the repo folder to run.` and `Usage: npm run local -- <repo folder>` and exit with code 1. Print the usage line nowhere else.
@@ -276,7 +276,7 @@ Rules for every task:
     - In `package.json`, add `"local": "node tools/local.ts"`. Keep every other script. Add no dependency.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 3.2, 3.3, 27.2_
 
-  - [ ] 8.3 Write the server request tests in `tests/local-server.test.ts`
+  - [x] 8.3 Write the server request tests in `tests/local-server.test.ts`
     - Start the Local_Server with `startServer` on port 0, never on 4317. Build the Analyzed_Repo in a temp folder with `fs.mkdtemp` under `os.tmpdir()`: a `package.json` with vitest in `devDependencies` and `src/lib/leaderboard.ts` with an exported `topScores`, written as text. Build the pack by hand with `encode`, with the `topScores` Room and its `sort-numeric` Ghost and their `outputs`. Use a temp `dist` with an `index.html`. Never build the web app and never write a pack into the Ghost Run folder. Delete every temp folder when the tests end.
     - A request whose `Host` is not an Own_Host gets 403, for `GET /`, `GET /api/pack` and a `POST`.
     - A `POST` without `X-Ghost-Run: 1` gets 403 and writes nothing. A `POST` whose `Content-Type` is not `application/json` gets 403 and writes nothing. `application/json; charset=utf-8` passes.
@@ -285,7 +285,7 @@ Rules for every task:
     - Required, because Requirement 26 names these tests.
     - _Requirements: 4.1, 4.4, 4.5, 4.6, 5.1, 5.2, 6.1, 6.2, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 26.1, 26.2, 26.3, 26.4, 26.5_
 
-  - [ ] 8.4 Write the server flip and state tests in `tests/local-server.test.ts`
+  - [x] 8.4 Write the server flip and state tests in `tests/local-server.test.ts`
     - Use the same setup as 8.3, with a fresh temp repo per case where a case writes.
     - A valid Flip_Request with `write: false` returns both files with repo relative paths and `exists: false` and writes nothing. With `write: true` it writes `tests/ghost-run/topScores.test.ts` and `.ghost-run/bugs/topScores.md`. A second preview reports both files as already there.
     - A Room whose `name` is not an identifier gets 400 and writes nothing. A `.ghost-run` or `tests/ghost-run` that is a symbolic link to a folder outside the repo gets 400 and creates no folder and no file on either side of the link.
@@ -296,21 +296,21 @@ Rules for every task:
     - Required, because Requirement 26 names these tests.
     - _Requirements: 8.2, 8.3, 8.4, 8.9, 8.16, 9.1, 9.4, 12.1, 12.2, 12.4, 13.1, 13.2, 14.1, 15.1, 26.6, 26.7, 26.8, 26.9, 26.10_
 
-- [ ] 9. Checkpoint: the server works
+- [x] 9. Checkpoint: the server works
   - Run `npm test`, `npx --no-install tsc -b` and `npm run lint`. Fix what fails.
   - Ask the user to run `npm run local -- ../crosscheck-demo` in their own terminal. Check that it prints the Analyzer's summary line and `http://localhost:4317` and writes nothing into `../crosscheck-demo`.
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 1.2, 1.3, 3.2, 28.1_
 
-- [ ] 10. Build the web app's local mode
-  - [ ] 10.1 Create `src/player/local.ts`
+- [x] 10. Build the web app's local mode
+  - [x] 10.1 Create `src/player/local.ts`
     - Export `LOCAL_PORT` (`"4317"`), `isLocalMode(port)`, `postState(body, fetchFn)` and `postFlip(body, fetchFn)` as design.md types them. Import the body types from `src/engine/flip.ts`.
     - Both posts send `Content-Type: application/json` and `X-Ghost-Run: 1` to the page's own origin.
     - `postState` resolves `false` on any failure and never retries.
     - `postFlip` resolves `{ ok: false, written }` for a status other than 200 or a network failure, with `written` from a 500 body when it holds one and empty otherwise.
     - _Requirements: 7.7, 10.5, 10.6, 16.1, 16.6_
 
-  - [ ] 10.2 Add `loadLocalPack(fetchFn)` to `src/player/pack.ts`
+  - [x] 10.2 Add `loadLocalPack(fetchFn)` to `src/player/pack.ts`
     - Fetch `/api/pack` and apply `isRoomPack`. On any failure return `{ ok: false, message: "Could not load the functions from your repo. Check the terminal where Ghost Run runs." }`.
     - Keep `loadPack`, its rules and its message unchanged.
     - _Requirements: 16.1, 16.5_
@@ -321,12 +321,12 @@ Rules for every task:
     - `loadLocalPack` fetches only `/api/pack` and gives the Could not load message on a failed fetch and on a body that is not a room pack.
     - _Requirements: 7.7, 10.6, 16.1, 16.2, 16.5_
 
-  - [ ] 10.4 Load the pack by mode and show the repo name
+  - [x] 10.4 Load the pack by mode and show the repo name
     - In `src/App.tsx`, check `isLocalMode(location.port)` once. In Local_Mode call `loadLocalPack` and ignore any `pack` value in the address. Otherwise call `loadPack` as before and send nothing to `/api/`. Pass `repoLabel = pack.repo` to the screens only in Local_Mode. Pass the mode to `FunctionScreen`.
     - In `src/player/FunctionList.tsx` (`HomeScreen`) and `src/player/FunctionScreen.tsx`, show `Your repo: <folder name>` in the header when `repoLabel` is set, with the name passed through `showInvisible`. Never show a path.
     - _Requirements: 7.8, 16.1, 16.2, 16.3, 16.4, 16.6_
 
-  - [ ] 10.5 Send the function's state from `src/player/FunctionScreen.tsx`
+  - [x] 10.5 Send the function's state from `src/player/FunctionScreen.tsx`
     - In Local_Mode only, send the function's `StateBody` with `postState` after the screen records an Attempt, after `fit(...)` names a ghost and after it shows the "Ghost beaten" banner.
     - `attempts` are the recorded Attempts. `ghosts` lists each rule id `fit` has named on the function, in naming order, each once. `beaten` lists each rule id the student beat.
     - A failed post changes nothing on screen and sends no retry. The next of those three events sends the whole state again.
@@ -339,8 +339,8 @@ Rules for every task:
     - The header shows `Your repo: crosscheck-demo` in Local_Mode, nothing in Website_Mode and never a path.
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 16.3, 16.4_
 
-- [ ] 11. Build the Copy_Box and the runner's `read`
-  - [ ] 11.1 Create `src/player/CopyBox.tsx` and its styles
+- [x] 11. Build the Copy_Box and the runner's `read`
+  - [x] 11.1 Create `src/player/CopyBox.tsx` and its styles
     - Export `CopyBox` with `CopyBoxProps` `{ label?: string; text: string }`.
     - A `<pre>` in `ui-monospace` at 16 px with line height 1.5 and `white-space: pre`, with `tabIndex={0}`, a region role and a label. It scrolls inside itself with `overflow: auto` and a `max-height` from the spacing tokens.
     - A native `<button type="button">Copy</button>` calls `navigator.clipboard.writeText(text)` with the whole text. When the call fails, select the `<pre>` contents so the student can copy with the keyboard (design Decision 9).
@@ -352,7 +352,7 @@ Rules for every task:
     - The button is a native button with the shared focus ring class. The box keeps line breaks.
     - _Requirements: 21.1, 21.2, 21.3_
 
-  - [ ] 11.3 Add `read(text)` to the runner in `src/player/runner.ts`
+  - [x] 11.3 Add `read(text)` to the runner in `src/player/runner.ts`
     - Add `read(text: string): Promise<ReadResult | null>` to `Runner`. It sends the existing `{ type: "read", id, answer: text }` message under the same 3 second watchdog and resolves `null` when the watchdog stops the Worker.
     - Keep `check` and everything else unchanged. Change nothing in `src/player/sandbox.worker.ts`.
     - _Requirements: 17.4, 20.4_
@@ -362,8 +362,8 @@ Rules for every task:
     - `read` resolves the Worker's reply. A Worker that never answers resolves `null` after 3 seconds.
     - _Requirements: 20.4_
 
-- [ ] 12. Build the Ghost_Answer_Screen and the flip flows
-  - [ ] 12.1 Create `src/player/GhostAnswer.tsx` with the heading, the table and the mode button
+- [x] 12. Build the Ghost_Answer_Screen and the flip flows
+  - [x] 12.1 Create `src/player/GhostAnswer.tsx` with the heading, the table and the mode button
     - Show the heading `You meant your ghost's answer.`, under it `Then the code holds your wrong idea too. Ghost Run will write a test from your answers.` and then the Named_Ghost's Changed line as the second slice shows it.
     - Decode each Attempt's `answer`, call `splitInputs` and read the arguments of each Matched_Input through `runner.read` and `decode`. Once they are read, list each Matched_Input in input order in a table with the columns `Input`, `You` and `The code`. The `Input` cell joins the argument values with `, ` and shows each with `showValue`. The `You` and `The code` cells use `showValue` too (design Decision 17). Show no empty table while the arguments are read.
     - In Local_Mode show the button `Write the failing test`. In Website_Mode show `Show the failing test`. Leave out what each button opens, which 12.2 and 12.3 add.
@@ -371,7 +371,7 @@ Rules for every task:
     - Styles go in `src/App.css` with the quality.md tokens. Results go to an `aria-live="polite"` region.
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7_
 
-  - [ ] 12.2 Add the `Write the failing test` flow to `src/player/GhostAnswer.tsx`
+  - [x] 12.2 Add the `Write the failing test` flow to `src/player/GhostAnswer.tsx`
     - Build the Flip_Request from the Named_Ghost's rule and the last Attempt per `index`, with its `index` and `answer` only. Send no file text and no path.
     - `Write the failing test` sends it with `postFlip` and `write: false`. After 500 ms the button reads `Running…` until the reply comes. A failed preview shows `Could not write the files.` and opens no Write_Preview (design Decision 4).
     - The Write_Preview shows, in this order: the reply's `message` when it has one; for each file its repo relative path, then `A file is already there. Writing replaces it.` when `exists` is true, then a Copy_Box with its text; in the no vitest case `This repo has no vitest yet. Install it, then try again:` above a Copy_Box with `npm install --save-dev vitest`; `Write the files` only when at least one file is listed (design Decision 5); then `Cancel`. Opening it moves focus to its first heading.
@@ -380,7 +380,7 @@ Rules for every task:
     - Keep the page state in the design's `FlipView` shape.
     - _Requirements: 13.1, 14.3, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6, 18.7, 18.8, 18.9, 18.10, 19.1, 19.2_
 
-  - [ ] 12.3 Add the `Show the failing test` flow to `src/player/GhostAnswer.tsx`
+  - [x] 12.3 Add the `Show the failing test` flow to `src/player/GhostAnswer.tsx`
     - In Website_Mode, `Show the failing test` shows `The website can't save these files. Run Ghost Run on your own repo to save them.`
     - Read every input in `split.matched` and `split.unchanged` through `runner.read` and `decode`, then call `buildFlip` in the browser with the decoded values from the room pack and the Attempts.
     - Under the line, show two Copy_Boxes, one labeled `tests/ghost-run/<function>.test.ts` with the Test_File text and one labeled `.ghost-run/bugs/<function>.md` with the Handoff_File text. When `buildFlip` returns `A test cannot check a function value.`, show that message in place of the two boxes.
@@ -395,7 +395,7 @@ Rules for every task:
     - In Website_Mode, the line, the two labeled Copy_Boxes with the `buildFlip` texts and no request.
     - _Requirements: 13.1, 14.3, 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6, 18.7, 18.8, 18.9, 19.1, 19.2, 20.1, 20.2, 20.5_
 
-- [ ] 13. Final checkpoint: run every check and the acceptance checks
+- [x] 13. Final checkpoint: run every check and the acceptance checks
   - Run `npm test`, `npx --no-install tsc -b` and `npm run lint` in the Ghost Run folder. Search `src`, `tools`, `tests`, `public/examples` and `examples` for `TODO` and remove any.
   - Ask the user to run `npm run local -- ../crosscheck-demo` in their own terminal and check at `http://localhost:4317`:
     - The page shows `Your repo: crosscheck-demo` and the web app is served at `http://localhost:4317`.

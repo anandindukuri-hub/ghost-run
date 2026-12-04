@@ -14,6 +14,13 @@ const NAMED = new Map<string, string>([
 // The u flag matches whole code points, so a character past U+FFFF gets one marker.
 const INVISIBLE = /(?! )[\p{Z}\p{Cc}\p{Cf}]/gu;
 
+// The same expression for one whole character, with no g flag so no lastIndex is kept.
+const ONE_INVISIBLE = new RegExp(`^${INVISIBLE.source}$`, "u");
+
+export function isInvisible(ch: string): boolean {
+  return ONE_INVISIBLE.test(ch);
+}
+
 function marker(ch: string): string {
   const hex = ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0");
   return NAMED.get(ch) ?? `<U+${hex}>`;

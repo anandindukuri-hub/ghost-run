@@ -45,6 +45,7 @@ export type Draft = { pack: RoomPack; filesRead: number; functionsFound: number;
 export type GhostsResult = { ghosts: Map<string, Ghost[]>; found: number };
 
 const USAGE = "Usage: node tools/analyze.ts <repo folder> --out <path>";
+export const UNEXPECTED = "The Analyzer stopped with an unexpected error.";
 const MAX_REASONS = 3;
 
 // For each top-level function, the other top-level functions that call its name
@@ -241,7 +242,7 @@ async function main(): Promise<void> {
     console.log(summary);
   } catch (error) {
     if (error instanceof PackError) fail(error.message);
-    fail("The Analyzer stopped with an unexpected error.");
+    fail(UNEXPECTED);
   }
 }
 

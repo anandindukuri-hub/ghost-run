@@ -3,6 +3,7 @@
 import type { Room } from "../engine/types.ts";
 import { APP_NAME } from "./copy.ts";
 import type { PackResult } from "./pack.ts";
+import { RepoLabel } from "./RepoLabel.tsx";
 
 export type FunctionListProps = {
   rooms: Room[];
@@ -69,13 +70,17 @@ export function FunctionList({ rooms, onOpen, currentId }: FunctionListProps) {
 export type HomeScreenProps = {
   load: PackResult | null; // null while the pack loads
   onOpen: (room: Room) => void;
+  repoLabel?: string; // RoomPack.repo, set only in local mode
 };
 
 // The first screen: the app name, then the function list or the Could not load message.
-export function HomeScreen({ load, onOpen }: HomeScreenProps) {
+export function HomeScreen({ load, onOpen, repoLabel }: HomeScreenProps) {
   return (
     <main className="home">
-      <h1 className="home-title">{APP_NAME}</h1>
+      <header className="home-header">
+        <h1 className="home-title">{APP_NAME}</h1>
+        {repoLabel !== undefined && <RepoLabel repo={repoLabel} />}
+      </header>
       {load !== null && !load.ok && (
         <p className="home-error" role="alert">
           {load.message}

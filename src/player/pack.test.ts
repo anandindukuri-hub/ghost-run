@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { showInvisible } from "../engine/invisible.ts";
 import type { RoomPack } from "../engine/types.ts";
-import { loadPack, packValue } from "./pack.ts";
+import { loadLocalPack, loadPack, packValue } from "./pack.ts";
 import type { FetchFn } from "./pack.ts";
 
 // The only characters a pack name may hold.
@@ -103,5 +103,51 @@ describe("loadPack", () => {
     expect(seen.end).toBeGreaterThan(runs / 10);
     // About two in five names came in through the address.
     expect(seen.address).toBeGreaterThan(runs / 4);
+  });
+});
+
+describe("loadLocalPack", () => {
+  const LOCAL_FAILED = {
+    ok: false,
+    message: "Could not load the functions from your repo. Check the terminal where Ghost Run runs.",
+  };
+
+  // A fetch that records each address and answers with the given status and body.
+  function replyWith(ok: boolean, body: string): { fetchFn: FetchFn; urls: string[] } {
+    const urls: string[] = [];
+    const fetchFn: FetchFn = async (url) => {
+      urls.push(url);
+      return { ok, text: async () => body };
+    };
+    return { fetchFn, urls };
+  }
+
+  it("fetches only /api/pack and returns the pack", async () => {
+    const { fetchFn, urls } = replyWith(true, JSON.stringify(GOOD_PACK));
+    const result = await loadLocalPack(fetchFn);
+    expect(result).toStrictEqual({ ok: true, name: "crosscheck-demo", pack: GOOD_PACK });
+    expect(urls).toEqual(["/api/pack"]);
+  });
+
+  it("gives the message on a failed fetch", async () => {
+    const urls: string[] = [];
+    const fetchFn: FetchFn = async (url) => {
+      urls.push(url);
+      throw new TypeError("Failed to fetch");
+    };
+    expect(await loadLocalPack(fetchFn)).toStrictEqual(LOCAL_FAILED);
+    expect(urls).toEqual(["/api/pack"]);
+  });
+
+  it("gives the message on a status that is not OK", async () => {
+    const { fetchFn } = replyWith(false, JSON.stringify(GOOD_PACK));
+    expect(await loadLocalPack(fetchFn)).toStrictEqual(LOCAL_FAILED);
+  });
+
+  it("gives the message on a body that is not a room pack", async () => {
+    for (const body of ["<!doctype html>", "null", "[]", '{"repo":"x"}', '{"repo":1,"rooms":[]}']) {
+      const { fetchFn } = replyWith(true, body);
+      expect(await loadLocalPack(fetchFn)).toStrictEqual(LOCAL_FAILED);
+    }
   });
 });

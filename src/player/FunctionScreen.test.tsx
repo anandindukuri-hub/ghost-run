@@ -17,6 +17,7 @@ const runner: Runner = {
   isReady: () => true,
   subscribe: () => () => {},
   check: () => Promise.resolve({ kind: "timeout" }),
+  read: () => Promise.resolve(null),
   terminate: () => {},
 };
 
@@ -89,9 +90,16 @@ const room1978: Room = {
   startHere: true,
 };
 
-function render(shown: Room): string {
+function render(shown: Room, repoLabel?: string): string {
   return renderToStaticMarkup(
-    <FunctionScreen room={shown} rooms={[shown]} runner={runner} onOpen={() => {}} />,
+    <FunctionScreen
+      room={shown}
+      rooms={[shown]}
+      runner={runner}
+      onOpen={() => {}}
+      mode={repoLabel === undefined ? "website" : "local"}
+      repoLabel={repoLabel}
+    />,
   );
 }
 
@@ -123,6 +131,19 @@ describe("FunctionScreen", () => {
   it("shows no planted label for a function that is not planted", () => {
     expect(render(room)).not.toContain("Planted for the demo");
     expect(render({ ...room, planted: false })).not.toContain("Planted for the demo");
+  });
+
+  it("shows the repo name in the header only when it is given", () => {
+    const html = render(room, "crosscheck-demo");
+    const header = html.slice(0, html.indexOf("</header>"));
+    expect(header).toContain('<p class="repo-label">Your repo: crosscheck-demo</p>');
+    expect(render(room)).not.toContain("Your repo");
+  });
+
+  it("never shows a path as the repo name", () => {
+    const html = render(room, "/tmp/ghost-run-sample/crosscheck-demo");
+    expect(html).toContain("Your repo: crosscheck-demo<");
+    expect(html).not.toContain("/tmp/");
   });
 });
 
@@ -212,7 +233,19 @@ describe("the word function on screen", () => {
         />,
       ),
     ],
-    ["My ghost's answer", renderToStaticMarkup(<GhostAnswer ghost={ghost} onBack={() => {}} />)],
+    ...(["local", "website"] as const).map((mode): [string, string] => [
+      "My ghost's answer in " + mode + " mode",
+      renderToStaticMarkup(
+        <GhostAnswer
+          room={withGhost}
+          ghost={ghost}
+          attempts={[]}
+          runner={runner}
+          mode={mode}
+          onBack={() => {}}
+        />,
+      ),
+    ]),
     ...outcomes.map((outcome): [string, string] => [
       "the result " + outcome.kind,
       renderToStaticMarkup(<ResultLine outcome={outcome} />),

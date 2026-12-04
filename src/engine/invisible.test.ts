@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { showInvisible } from "./invisible.ts";
+import { isInvisible as engineIsInvisible, showInvisible } from "./invisible.ts";
 
 // The named rows of the marker table in design.md.
 const NAMED = [
@@ -35,6 +35,30 @@ function invisibleCodePoints(): number[] {
   }
   return found;
 }
+
+describe("isInvisible", () => {
+  it("agrees with the test's rule on every code point", () => {
+    const expected = new Set(invisibleCodePoints());
+    for (let cp = 0; cp <= 0x10ffff; cp++) {
+      if (engineIsInvisible(String.fromCodePoint(cp)) !== expected.has(cp)) {
+        throw new Error(`isInvisible disagrees at U+${cp.toString(16).toUpperCase()}`);
+      }
+    }
+  });
+
+  it("gives the same answer when called again", () => {
+    expect([engineIsInvisible("\u00A0"), engineIsInvisible("\u00A0")]).toEqual([true, true]);
+    expect([engineIsInvisible("\n"), engineIsInvisible("\t")]).toEqual([true, true]);
+  });
+
+  it("is false for the ordinary space, a lone surrogate and more than one character", () => {
+    expect(engineIsInvisible(" ")).toBe(false);
+    expect(engineIsInvisible("a")).toBe(false);
+    expect(engineIsInvisible("\uD800")).toBe(false);
+    expect(engineIsInvisible("\u00A0\u00A0")).toBe(false);
+    expect(engineIsInvisible("")).toBe(false);
+  });
+});
 
 describe("showInvisible", () => {
   it.each(NAMED)("shows a $name as $marker", ({ char, marker }) => {

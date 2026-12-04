@@ -10,7 +10,7 @@ import { decode } from "../engine/encode.ts";
 import { fit } from "../engine/fit.ts";
 import type { Attempt } from "../engine/fit.ts";
 import { ROOM_1978_CARD } from "../engine/rules.ts";
-import type { Room } from "../engine/types.ts";
+import type { Room, RuleId } from "../engine/types.ts";
 import { BeatStep, GhostBeaten } from "./Beat.tsx";
 import { callArgs } from "./callText.ts";
 import { Flip } from "./Flip.tsx";
@@ -27,23 +27,41 @@ import {
   noSingleIdea,
   pickNext,
 } from "./inputFlow.ts";
+import { postState } from "./local.ts";
+import type { Mode } from "./local.ts";
 import { Mirror, MirrorResults, RuleCardView } from "./Mirror.tsx";
+import { RepoLabel } from "./RepoLabel.tsx";
 import { ResultLine } from "./ResultLine.tsx";
 import type { ScreenOutcome } from "./ResultLine.tsx";
 import type { Runner } from "./runner.ts";
 import { showValue } from "./showValue.ts";
+import { afterCheck, NOTHING_SAVED, sendState, stateBody } from "./stateBody.ts";
+import type { Saved, StatePoster } from "./stateBody.ts";
 
 export type FunctionScreenProps = {
   room: Room; // the run function to show
   rooms: Room[]; // every function in the pack, for the Functions list
   runner: Runner; // the one runner for the page
   onOpen: (room: Room) => void; // called with a function picked from the list
+  mode: Mode; // local or website, from the page's port
+  repoLabel?: string; // RoomPack.repo, set only in local mode
+  postStateFn?: StatePoster; // sends the function's state, used only in local mode
 };
 
 // A check that takes longer than this shows Running….
 const SLOW_MS = 500;
 
-export function FunctionScreen({ room, rooms, runner, onOpen }: FunctionScreenProps) {
+const postToServer: StatePoster = (body) => postState(body, (url, init) => fetch(url, init));
+
+export function FunctionScreen({
+  room,
+  rooms,
+  runner,
+  onOpen,
+  mode,
+  repoLabel,
+  postStateFn = postToServer,
+}: FunctionScreenProps) {
   const [listOpen, setListOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const listId = useId();
@@ -84,6 +102,7 @@ export function FunctionScreen({ room, rooms, runner, onOpen }: FunctionScreenPr
           >
             Functions
           </button>
+          {repoLabel !== undefined && <RepoLabel repo={repoLabel} />}
         </div>
         <p className="function-screen-file">{room.file}</p>
       </header>
@@ -105,7 +124,14 @@ export function FunctionScreen({ room, rooms, runner, onOpen }: FunctionScreenPr
       ) : (
         // The key starts fresh, on the first input with no attempts, for each function.
         // Question draws the code too, so the mirror can take its place.
-        <Question key={room.id} room={room} bundle={bundle} runner={runner} />
+        <Question
+          key={room.id}
+          room={room}
+          bundle={bundle}
+          runner={runner}
+          mode={mode}
+          postStateFn={postStateFn}
+        />
       )}
     </main>
   );
@@ -154,13 +180,19 @@ function CodeBox({ room }: { room: Room }) {
   );
 }
 
-type QuestionProps = { room: Room; bundle: string; runner: Runner };
+type QuestionProps = {
+  room: Room;
+  bundle: string;
+  runner: Runner;
+  mode: Mode;
+  postStateFn: StatePoster;
+};
 
 // "Beat your ghost": the inputs it asks in order and the right answers so far.
 // A wrong answer ends it, so every stored answer is right.
 type Beat = { inputs: number[]; answers: Attempt[] };
 
-function Question({ room, bundle, runner }: QuestionProps) {
+function Question({ room, bundle, runner, mode, postStateFn }: QuestionProps) {
   const ready = useSyncExternalStore(runner.subscribe, runner.isReady, runner.isReady);
   const [index, setIndex] = useState(0); // the current input's position in Room.inputs
   const [picked, setPicked] = useState(false); // nextInput chose it among 2 or more ghosts
@@ -175,6 +207,7 @@ function Question({ room, bundle, runner }: QuestionProps) {
   const [lost, setLost] = useState(false); // a wrong answer ended the beat and the flip reopened
   const live = useRef(false);
   const busy = useRef(false);
+  const saved = useRef<Saved>(NOTHING_SAVED); // the ghosts named and beaten on this function
   const slowTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const box = useRef<HTMLInputElement>(null);
   const askId = useId();
@@ -223,16 +256,24 @@ function Question({ room, bundle, runner }: QuestionProps) {
       setOutcome(result);
       if (result.kind === "graded") {
         const attempt = attemptFor(room, at, result.answer, result.result);
-        setAttempts((done) => [...done, attempt]);
+        const done = [...attempts, attempt];
+        setAttempts(done);
+        let beaten: RuleId | null = null;
         if (racing && result.equal) {
           setBeat((now) => now && { ...now, answers: [...now.answers, attempt] });
+          // The last right answer shows the Ghost beaten banner.
+          const ghostNow = named === null ? undefined : room.ghosts[named];
+          if (beat.answers.length + 1 === beat.inputs.length && ghostNow) beaten = ghostNow.rule;
         } else if (racing) {
           // A wrong answer ends the beat and opens the flip again for the same ghost.
           setBeat(null);
           setChoice(null);
           setLost(true);
         }
-        if (!result.equal) nameGhost([...attempts, attempt]);
+        const found = result.equal ? null : nameGhost(done);
+        // One post holds the attempt, a ghost fit named and a ghost beaten on this check.
+        saved.current = afterCheck(saved.current, found, beaten);
+        sendState(mode, postStateFn, stateBody(room, done, saved.current));
       }
     } finally {
       clearTimeout(slowTimer.current);
@@ -246,15 +287,17 @@ function Question({ room, bundle, runner }: QuestionProps) {
 
   // After a wrong answer: a ghost that fit names stays named. A different ghost named
   // later opens a new flip. A split or none keeps what is shown.
-  function nameGhost(done: Attempt[]) {
+  // Returns the rule id of the ghost fit names, or null when it names none.
+  function nameGhost(done: Attempt[]): RuleId | null {
     const found = fit(room, done);
-    if (typeof found !== "object") return;
+    if (typeof found !== "object") return null;
     const at = room.ghosts.indexOf(found);
-    if (at === named) return;
+    if (at === named) return found.rule;
     setNamed(at);
     setChoice(null);
     setBeat(null);
     setLost(false);
+    return found.rule;
   }
 
   // The code's answer starts the beat on its first input. My ghost's answer opens its
@@ -385,7 +428,16 @@ function Question({ room, bundle, runner }: QuestionProps) {
             )}
           </div>
           {flipOpen && <Flip codeAnswerOnly={room.codeAnswerOnly === true} onPick={pickChoice} />}
-          {choice === "ghost" && ghost !== null && <GhostAnswer ghost={ghost} onBack={pickAgain} />}
+          {choice === "ghost" && ghost !== null && (
+            <GhostAnswer
+              room={room}
+              ghost={ghost}
+              attempts={attempts}
+              runner={runner}
+              mode={mode}
+              onBack={pickAgain}
+            />
+          )}
         </div>
       </div>
     </>

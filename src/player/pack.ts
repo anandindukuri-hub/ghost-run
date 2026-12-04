@@ -33,6 +33,23 @@ export async function loadPack(value: string | null, fetchFn: FetchFn): Promise<
   }
 }
 
+const LOCAL_FAILED: PackResult = {
+  ok: false,
+  message: "Could not load the functions from your repo. Check the terminal where Ghost Run runs.",
+};
+
+// In local mode the Local_Server serves the analyzed repo's pack at /api/pack.
+export async function loadLocalPack(fetchFn: FetchFn): Promise<PackResult> {
+  try {
+    const response = await fetchFn("/api/pack");
+    if (!response.ok) return LOCAL_FAILED;
+    const body: unknown = JSON.parse(await response.text());
+    return isRoomPack(body) ? { ok: true, name: body.repo, pack: body } : LOCAL_FAILED;
+  } catch {
+    return LOCAL_FAILED;
+  }
+}
+
 // Invisible characters show as markers, so a name that looks right still shows what is wrong.
 function couldNotLoad(name: string): PackResult {
   const shown = showInvisible(name);

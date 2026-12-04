@@ -28,6 +28,8 @@ export type Runner = {
   // Calls the listener when isReady changes. Returns a function that unsubscribes.
   subscribe(listener: () => void): () => void;
   check(bundle: string, args: string, answer: string): Promise<Outcome>;
+  // Reads one value's text inside QuickJS. null when the watchdog stopped the Worker.
+  read(text: string): Promise<ReadResult | null>;
   // Stops the Worker for good and clears every timer. A pending check ends at once.
   terminate(): void;
 };
@@ -137,6 +139,8 @@ export function createRunner(makeWorker: () => SandboxWorker = makeSandboxWorker
       };
     },
     check,
+    // The Worker answers a read with a ReadResult.
+    read: (text) => send({ type: "read", id: nextId++, answer: text }) as Promise<ReadResult | null>,
     terminate() {
       stopped = true;
       stopWorker();
