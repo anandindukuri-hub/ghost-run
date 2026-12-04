@@ -26,4 +26,4 @@
 ## Fri Dec 4, 10:05 AM to 12:40 PM (spec 5: the website, the deploy and the final debugging pass)
 - The spec line that shaped it: "Fix each fault by layout, never by hiding overflow or shrinking type."
 - What surprised me: my own browser check found a fault the layout tests missed. In the 1978 room the single "The code's answer" button was a 44 px pill holding two lines. Its second line was grey on white at 2.4:1. The cause was a flex rule meant for the row of two choices. Kiro's fix took the contrast to 8.4:1 and a test now checks the height and the color. My commit guard also stopped the spec's own commit: the text of task 3.2 named my home folder path.
-- Numbers: tests passing 842 on my Mac (672 after spec 5). Kiro's sandbox can't open a port, which fails 17 server tests there and skips 16. Run all Tasks took 134 minutes for 72 tasks, counting two stops for my checks. Credits left 390.
+- Numbers: tests passing 842 on my Mac (672 after spec 4). Kiro's sandbox can't open a port, which fails 17 server tests there and skips 16. Run all Tasks took 134 minutes for 72 tasks, counting two stops for my checks. Credits left 390.
