@@ -8,17 +8,23 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import type { FormEvent } from "react";
 import { decode } from "../engine/encode.ts";
 import { fit } from "../engine/fit.ts";
+import { grade } from "../engine/grade.ts";
+import { holdsFunction, printValue } from "../engine/literal.ts";
 import type { Prediction } from "../engine/brief.ts";
 import type { Attempt } from "../engine/fit.ts";
 import { ROOM_1978_CARD } from "../engine/rules.ts";
 import type { Room, RuleId } from "../engine/types.ts";
 import { BeatStep, GhostBeaten } from "./Beat.tsx";
 import { callArgs } from "./callText.ts";
+import { buildChoices } from "./choices.ts";
+import type { Choice } from "./choices.ts";
 import { CodeBox } from "./CodeBox.tsx";
+import { PURPOSE } from "./copy.ts";
 import { Flip } from "./Flip.tsx";
 import type { FlipChoice } from "./Flip.tsx";
 import { FunctionList } from "./FunctionList.tsx";
 import { GhostAnswer } from "./GhostAnswer.tsx";
+import { moveByKey } from "./keys.ts";
 import {
   attemptFor,
   beatInputs,
@@ -51,10 +57,88 @@ export type FunctionScreenProps = {
   onPrediction?: (p: Prediction) => void; // each graded answer, the beat's too
   onFiled?: (roomId: string, test: boolean) => void; // a handoff written for this function
   startAt?: number; // the first input's position in Room.inputs, from a brief link
+  beginner?: boolean; // a website example pack, so Try a common wrong answer may show
+  order?: Room[]; // functionOrder(rooms), the order J and K move through
+  onOpenFunction?: (room: Room) => void; // opens the function J or K picked
 };
+
+const NO_ORDER: Room[] = [];
 
 // A check that takes longer than this shows Running….
 const SLOW_MS = 500;
+
+// The box text of the first ghost's result at this input, or null when that result is
+// missing, throws, equals the code's result or holds a function.
+export function commonAnswer(room: Room, index: number): string | null {
+  const first = room.ghosts[0];
+  const real = room.outputs?.[index];
+  const wrong = first?.outputs?.[index];
+  if (first === undefined || typeof real !== "string" || typeof wrong !== "string") return null;
+  let code: unknown;
+  let value: unknown;
+  try {
+    code = decode(real);
+    value = decode(wrong);
+  } catch {
+    return null;
+  }
+  if (grade(code, value).equal || holdsFunction(value)) return null;
+  return printValue(value);
+}
+
+// The button's text while an example function waits for an answer and names no ghost.
+export function commonButton(
+  room: Room,
+  index: number,
+  beginner: boolean,
+  answered: boolean,
+  named: number | null,
+): string | null {
+  return beginner && !answered && named === null ? commonAnswer(room, index) : null;
+}
+
+export type HelpState = {
+  beginner: boolean; // a website example pack
+  answered: boolean; // the input shown has an answer
+  named: number | null; // the named ghost's index in Room.ghosts
+  choicesOpen: boolean; // Not sure? Pick one. was pressed on this function
+  pickedHere: boolean; // a Choice was picked on the input shown
+};
+
+// What the help row holds: the common answer's box text, the Pick one button and the Choices.
+export type HelpRow = { common: string | null; pick: boolean; choices: Choice[] };
+
+const NO_HELP: HelpRow = { common: null, pick: false, choices: [] };
+
+// A hand edited pack may hold a result decode cannot read, which gives no Choices.
+function safeChoices(room: Room, index: number): Choice[] {
+  try {
+    return buildChoices(room, index);
+  } catch {
+    return [];
+  }
+}
+
+// The help row shows only while the input waits for an answer and no ghost is named.
+// Open Choices replace both buttons and stay open for every later input of the function.
+export function helpRow(room: Room, index: number, state: HelpState): HelpRow {
+  if (state.answered || state.named !== null) return NO_HELP;
+  const choices = safeChoices(room, index);
+  const enough = choices.length >= 2;
+  if (state.choicesOpen) {
+    return { common: null, pick: false, choices: enough && !state.pickedHere ? choices : [] };
+  }
+  return {
+    common: commonButton(room, index, state.beginner, state.answered, state.named),
+    pick: enough,
+    choices: [],
+  };
+}
+
+// The guess line shows until the function's first answer in this page load.
+export function showGuess(attempts: readonly Attempt[]): boolean {
+  return attempts.length === 0;
+}
 
 const postToServer: StatePoster = (body) => postState(body, (url, init) => fetch(url, init));
 
@@ -69,12 +153,26 @@ export function FunctionScreen({
   onPrediction,
   onFiled,
   startAt,
+  beginner = false,
+  order = NO_ORDER,
+  onOpenFunction,
 }: FunctionScreenProps) {
   const [listOpen, setListOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const listId = useId();
   // pack.ts does not check bundle, so a hand edited pack may leave it out or break it.
   const bundle = typeof room.bundle === "string" && room.bundle !== "" ? room.bundle : null;
+
+  // J and K live only on this screen, so they do nothing on the home page or its About panel.
+  useEffect(() => {
+    if (onOpenFunction === undefined) return;
+    const open = onOpenFunction;
+    function onKey(event: KeyboardEvent) {
+      moveByKey(event, order, room.id, open);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [order, room.id, onOpenFunction]);
 
   // Escape closes the open list and gives focus back to the Functions button.
   useEffect(() => {
@@ -112,7 +210,12 @@ export function FunctionScreen({
           </button>
           {repoLabel !== undefined && <RepoLabel repo={repoLabel} />}
         </div>
-        <p className="function-screen-file">{room.file}</p>
+        <div className="function-screen-file-row">
+          <p className="function-screen-file">{room.file}</p>
+          {Object.hasOwn(PURPOSE, room.id) && (
+            <p className="function-screen-purpose">{PURPOSE[room.id]}</p>
+          )}
+        </div>
       </header>
       {listOpen && (
         <div id={listId} className="function-screen-list">
@@ -142,6 +245,7 @@ export function FunctionScreen({
           postStateFn={postStateFn}
           onPrediction={onPrediction}
           onFiled={onFiled}
+          beginner={beginner}
         />
       )}
     </main>
@@ -188,6 +292,7 @@ type QuestionProps = {
   postStateFn: StatePoster;
   onPrediction?: (p: Prediction) => void;
   onFiled?: (roomId: string, test: boolean) => void;
+  beginner: boolean;
 };
 
 // "Beat your ghost": the inputs it asks in order and the right answers so far.
@@ -203,6 +308,7 @@ function Question({
   postStateFn,
   onPrediction,
   onFiled,
+  beginner,
 }: QuestionProps) {
   const ready = useSyncExternalStore(runner.subscribe, runner.isReady, runner.isReady);
   // A position outside Room.inputs starts on the first input.
@@ -219,11 +325,17 @@ function Question({
   const [choice, setChoice] = useState<FlipChoice | null>(null); // the flip's pick for that ghost
   const [beat, setBeat] = useState<Beat | null>(null); // started by The code's answer
   const [lost, setLost] = useState(false); // a wrong answer ended the beat and the flip reopened
+  // Not sure? Pick one. opens the Choices for this function. The key remounts Question on
+  // another function, so it starts closed there.
+  const [choicesOpen, setChoicesOpen] = useState(false);
+  const [pickedHere, setPickedHere] = useState(false); // a Choice was picked on this input
   const live = useRef(false);
   const busy = useRef(false);
   const saved = useRef<Saved>(NOTHING_SAVED); // the ghosts named and beaten on this function
   const slowTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const box = useRef<HTMLInputElement>(null);
+  const helpBox = useRef<HTMLDivElement>(null);
+  const focusFirstChoice = useRef(false);
   const askId = useId();
   const pickedId = useId();
 
@@ -242,6 +354,14 @@ function Question({
   const flipOpen = ghost !== null && choice === null;
   const canMove = answered && next !== null && !flipOpen;
   const latest = attempts.length > 0 ? attempts[attempts.length - 1] : null;
+  const help = helpRow(room, index, { beginner, answered, named, choicesOpen, pickedHere });
+
+  useEffect(() => {
+    if (!choicesOpen || !focusFirstChoice.current) return;
+    focusFirstChoice.current = false;
+    const first = helpBox.current?.querySelector<HTMLButtonElement>(".help-choice:not(:disabled)");
+    (first ?? box.current)?.focus();
+  }, [choicesOpen]);
 
   // A result that arrives after the screen moved on is dropped.
   useEffect(() => {
@@ -252,7 +372,8 @@ function Question({
     };
   }, []);
 
-  async function check() {
+  // text is passed in by a picked Choice, whose box text is not in state yet.
+  async function check(text: string = answer) {
     if (!ready || busy.current || answered) return;
     const at = index;
     busy.current = true;
@@ -261,7 +382,7 @@ function Question({
     setOutcome(null);
     slowTimer.current = setTimeout(() => setSlow(true), SLOW_MS);
     try {
-      const result = await runner.check(bundle, input, answer);
+      const result = await runner.check(bundle, input, text);
       if (!live.current) return;
       if (result.kind === "graded" && isStale(room, at, result.result)) {
         setOutcome({ kind: "stale" });
@@ -346,11 +467,31 @@ function Question({
     setIndex(at);
     setAnswer("");
     setOutcome(null);
+    setPickedHere(false);
+  }
+
+  // The pressed button goes away, so the focus moves to the first Choice, or to the box
+  // while the Choices wait for the sandbox.
+  function openChoices() {
+    setChoicesOpen(true);
+    focusFirstChoice.current = true;
+  }
+
+  // A picked Choice fills the box and checks it at once, the same check Check runs.
+  // Its Choices then go away and the box takes the focus, so Enter moves on.
+  function pickAnswer(text: string) {
+    if (!ready || busy.current || answered) return;
+    setAnswer(text);
+    setPickedHere(true);
+    box.current?.focus();
+    void check(text);
   }
 
   // Enter in the answer box checks the answer, or moves on once the input is answered.
+  // A pressed Check turns disabled, so the box takes the focus and Enter then moves on.
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    box.current?.focus();
     if (!answered) void check();
     else if (canMove) move();
   }
@@ -362,6 +503,9 @@ function Question({
         What does <code className="question-call">{room.name + "(" + callArgs(input) + ")"}</code>{" "}
         return?
       </p>
+      {showGuess(attempts) && (
+        <p className="question-guess">Take a guess. Even a wrong guess helps you learn.</p>
+      )}
       {picked && (
         <p className="question-picked" id={pickedId}>
           Picked to tell apart the wrong ideas that fit your answers so far.
@@ -372,6 +516,7 @@ function Question({
           ref={box}
           type="text"
           className="answer-box"
+          name="answer"
           aria-labelledby={askId}
           aria-describedby={picked ? pickedId : undefined}
           value={answer}
@@ -396,6 +541,40 @@ function Question({
           </button>
         )}
       </form>
+      {(help.common !== null || help.pick || help.choices.length > 0) && (
+        <div className="help-row" ref={helpBox}>
+          {help.common !== null && (
+            // Fills the box and checks nothing. Check then grades it as a typed answer.
+            <button
+              type="button"
+              className="help-button"
+              onClick={() => {
+                if (help.common !== null) setAnswer(help.common);
+                box.current?.focus();
+              }}
+            >
+              Try a common wrong answer
+            </button>
+          )}
+          {help.pick && (
+            <button type="button" className="help-button" onClick={openChoices}>
+              Not sure? Pick one.
+            </button>
+          )}
+          {/* Equal clear pills, so no Choice looks like the right one. */}
+          {help.choices.map((c) => (
+            <button
+              key={c.box}
+              type="button"
+              className="help-button help-choice"
+              disabled={!ready || checking}
+              onClick={() => pickAnswer(c.box)}
+            >
+              <code>{c.text}</code>
+            </button>
+          ))}
+        </div>
+      )}
       <ResultLine outcome={outcome} />
       <p className="question-note" role="status" aria-live="polite">
         {answered && next === null ? "That was the last input for this function." : null}

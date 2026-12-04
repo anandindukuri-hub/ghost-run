@@ -1,18 +1,32 @@
-// The page: loads the pack, shows the function list and opens a run function's screen,
-// the planted bug or the brief.
-import { useEffect, useMemo, useRef, useState } from "react";
+// The page: picks the first screen from the mode and the address, keeps the loaded packs and
+// moves between the home page, a pack's function list, a function, the planted bug and the brief.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildBrief } from "./engine/brief.ts";
-import type { BriefLine, LinkTarget, Prediction } from "./engine/brief.ts";
+import type { LinkTarget, Prediction } from "./engine/brief.ts";
 import type { Room } from "./engine/types.ts";
 import { BriefScreen } from "./player/Brief.tsx";
 import { APP_NAME } from "./player/copy.ts";
-import { HomeScreen } from "./player/FunctionList.tsx";
+import { functionOrder, HomeScreen } from "./player/FunctionList.tsx";
 import { FunctionScreen } from "./player/FunctionScreen.tsx";
+import { Home } from "./player/Home.tsx";
 import { modeOf, postDefense } from "./player/local.ts";
 import type { Mode } from "./player/local.ts";
-import { loadLocalPack, loadPack, packValue, usableDefenseBug } from "./player/pack.ts";
+import { loadLocalPack, loadPack, usableDefenseBug } from "./player/pack.ts";
 import type { PackResult } from "./player/pack.ts";
 import { PlantedBug } from "./player/PlantedBug.tsx";
+import {
+  addressFor,
+  CROSSCHECK,
+  functionRoute,
+  LOCAL_PACK,
+  PACK_1978,
+  packNameOf,
+  RACE_ROOM,
+  ROOM_1978,
+  routeFor,
+  startRoute,
+} from "./player/route.ts";
+import type { Route } from "./player/route.ts";
 import { createRunner } from "./player/runner.ts";
 import { swapScreen } from "./player/swap.ts";
 import type { Runner } from "./player/runner.ts";
@@ -20,65 +34,125 @@ import {
   addFiled,
   addPrediction,
   briefFacts,
-  EMPTY_SESSION,
+  sessionOf,
   setExposed,
+  updateSession,
 } from "./player/session.ts";
-import type { SessionRecord } from "./player/session.ts";
+import type { SessionRecord, Sessions } from "./player/session.ts";
 import { TopBar } from "./player/TopBar.tsx";
 import "./App.css";
 
-// The brief keeps the lines built when it opened.
-type Screen =
-  | { kind: "list" }
-  | { kind: "function"; room: Room; startAt?: number }
-  | { kind: "planted"; text: string }
-  | { kind: "brief"; lines: BriefLine[] };
+// Marks this page load's history entries, so an entry from before a reload reads its address.
+const PAGE = `${Date.now()}-${Math.random()}`;
 
-const LIST: Screen = { kind: "list" };
+const fetchFn = (url: string) => fetch(url);
 
 function App() {
   const [mode] = useState<Mode>(() => modeOf(location.port));
-  const [load, setLoad] = useState<PackResult | null>(null);
-  const [screen, setScreen] = useState<Screen>(LIST);
-  // One record for one page load. A reload starts it empty.
-  const [session, setSession] = useState<SessionRecord>(EMPTY_SESSION);
+  const [route, setRoute] = useState<Route>(() => startRoute(routeFor(mode, location.search)));
+  const [packs, setPacks] = useState<Map<string, PackResult>>(() => new Map());
+  // One record per pack for one page load. A reload starts them empty.
+  const [sessions, setSessions] = useState<Sessions>(() => new Map());
   const runner = useRunner();
-  const usable = useMemo(
-    () => (load !== null && load.ok ? usableDefenseBug(load.pack) : null),
-    [load],
+  const loading = useRef(new Map<string, Promise<PackResult>>());
+  const entries = useRef(new Map<string, Route>());
+  // A later navigation wins over one still waiting for its pack.
+  const navSeq = useRef(0);
+
+  const name = packNameOf(route);
+  const load = packs.get(name) ?? null;
+  const session = sessionOf(sessions, name);
+  // Bound to the pack shown now, so an answer counts on the pack it was given on.
+  const changeSession = (change: (s: SessionRecord) => SessionRecord) =>
+    setSessions((old) => updateSession(old, name, change));
+  const usable = useMemo(() => (load !== null && load.ok ? usableDefenseBug(load.pack) : null), [load]);
+  // The function list's order, which J and K move through on the function screen.
+  const order = useMemo(() => (load !== null && load.ok ? functionOrder(load.pack.rooms) : []), [load]);
+
+  // Each pack loads once and stays in packs under its key.
+  const cached = useCallback((key: string, start: () => Promise<PackResult>): Promise<PackResult> => {
+    const held = loading.current.get(key);
+    if (held) return held;
+    const started = start().then((result) => {
+      setPacks((old) => new Map(old).set(key, result));
+      return result;
+    });
+    loading.current.set(key, started);
+    return started;
+  }, []);
+  // A named pack from /examples on the page's own origin.
+  const loadNamed = useCallback(
+    (packName: string) => cached(packName, () => loadPack(packName, fetchFn)),
+    [cached],
+  );
+  // The website loads only /examples/<name>.json and local mode only /api/pack.
+  const ensurePack = useCallback(
+    (key: string) => (mode === "local" ? cached(LOCAL_PACK, () => loadLocalPack(fetchFn)) : loadNamed(key)),
+    [mode, cached, loadNamed],
   );
 
   useEffect(() => {
     document.title = APP_NAME;
   }, []);
 
-  // Local mode loads /api/pack and ignores the address. A result that arrives after the
-  // cleanup is dropped.
+  // The shown route's pack: the first route's, the home page's CrossCheck pack for the Replay
+  // or the pack a back button returns to.
   useEffect(() => {
-    let live = true;
-    const fetchFn = (url: string) => fetch(url);
-    const loading =
-      mode === "local" ? loadLocalPack(fetchFn) : loadPack(packValue(location.search), fetchFn);
-    void loading.then((result) => {
-      if (live) setLoad(result);
-    });
-    return () => {
-      live = false;
+    void ensurePack(name);
+  }, [ensurePack, name]);
+
+  // The back and forward buttons return to the screens this page load showed. An entry this
+  // page load did not make reads its address.
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const key: unknown = isObject(e.state) ? e.state.ghostRun : undefined;
+      const known = typeof key === "string" ? entries.current.get(key) : undefined;
+      const next = known ?? startRoute(routeFor(mode, location.search));
+      navSeq.current += 1;
+      swapScreen(() => setRoute(next));
     };
+    addEventListener("popstate", onPop);
+    return () => removeEventListener("popstate", onPop);
   }, [mode]);
 
-  const repoLabel = mode === "local" && load !== null && load.ok ? load.pack.repo : undefined;
-  // Every screen change comes from a click and goes through swapScreen.
-  const openRoom = (room: Room) => swapScreen(() => setScreen({ kind: "function", room }));
-  const openPlanted = () => {
-    const text = session.exposed ?? "";
-    swapScreen(() => setScreen({ kind: "planted", text }));
+  const show = (next: Route) => {
+    swapScreen(() => {
+      setRoute(next);
+      const key = `${PAGE}-${entries.current.size}`;
+      entries.current.set(key, next);
+      history.pushState({ ghostRun: key }, "", addressFor(next, mode, location.pathname, location.search));
+    });
   };
+  // Every screen change comes from a click. A screen that needs a pack not loaded yet waits for it.
+  const navigate = (next: Route) => {
+    navSeq.current += 1;
+    const seq = navSeq.current;
+    const key = packNameOf(next);
+    if (next.kind === "home" || packs.has(key)) {
+      show(next);
+      return;
+    }
+    void ensurePack(key).then(() => {
+      if (seq === navSeq.current) show(next);
+    });
+  };
+  // The function screen for roomId from a named pack, or that pack's list when it cannot show it.
+  const openNamedRoom = (packName: string, roomId: string) => {
+    navSeq.current += 1;
+    const seq = navSeq.current;
+    void loadNamed(packName).then((result) => {
+      if (seq === navSeq.current) show(functionRoute(packName, result, roomId));
+    });
+  };
+
+  const repoLabel = mode === "local" && load !== null && load.ok ? load.pack.repo : undefined;
+  const openRoom = (room: Room) => navigate({ kind: "function", name, room });
+  const openPlanted = () => navigate({ kind: "planted", name, text: session.exposed ?? "" });
   const openBrief = () => {
     if (load === null || !load.ok) return;
     const facts = briefFacts(session, usable);
     const lines = buildBrief(facts, load.pack);
-    swapScreen(() => setScreen({ kind: "brief", lines }));
+    navigate({ kind: "brief", name, lines });
     // Sent from the click, never from an effect, so it goes once. A failure changes nothing.
     if (mode === "local") void postDefense(facts, (url, init) => fetch(url, init));
   };
@@ -90,52 +164,70 @@ function App() {
     }
     if (load === null || !load.ok) return;
     const room = load.pack.rooms.find((r) => r.id === target.roomId && r.tier === "run");
-    if (room) swapScreen(() => setScreen({ kind: "function", room, startAt: target.index }));
+    if (room) navigate({ kind: "function", name, room, startAt: target.index });
   };
-  const onExposed = (text: string) => setSession((s) => setExposed(s, text));
-  const onPrediction = (p: Prediction) => setSession((s) => addPrediction(s, p));
+  const onExposed = (text: string) => changeSession((s) => setExposed(s, text));
+  const onPrediction = (p: Prediction) => changeSession((s) => addPrediction(s, p));
   // The website writes nothing, so it files nothing.
   const onFiled = (roomId: string, test: boolean) => {
-    if (mode === "local") setSession((s) => addFiled(s, roomId, test));
+    if (mode === "local") changeSession((s) => addFiled(s, roomId, test));
   };
 
-  const showList = () => swapScreen(() => setScreen(LIST));
-  // The repo label sits in the top bar, so the function screen gets none of its own.
-  const topBar = <TopBar onHome={showList} repoLabel={repoLabel} />;
+  const showList = () => navigate({ kind: "list", name });
+  const openHome = () => navigate(mode === "website" ? { kind: "home" } : { kind: "list", name: LOCAL_PACK });
 
-  if (screen.kind === "function" && runner !== null && load !== null && load.ok) {
+  if (route.kind === "home") {
+    return (
+      <Home
+        crosscheck={load}
+        onRace={() => openNamedRoom(CROSSCHECK, RACE_ROOM)}
+        on1978Function={() => openNamedRoom(PACK_1978, ROOM_1978)}
+        onExampleList={(packName) => navigate({ kind: "list", name: packName })}
+      />
+    );
+  }
+
+  // The repo label sits in the top bar, so the function screen gets none of its own.
+  const topBar = (
+    <TopBar onHome={openHome} repoLabel={repoLabel} href={mode === "website" ? "/" : undefined} />
+  );
+
+  if (route.kind === "function" && runner !== null && load !== null && load.ok) {
     return (
       <>
         {topBar}
         <FunctionScreen
-          room={screen.room}
+          room={route.room}
           rooms={load.pack.rooms}
           runner={runner}
           onOpen={openRoom}
+          order={order}
+          onOpenFunction={openRoom}
           mode={mode}
           onPrediction={onPrediction}
           onFiled={onFiled}
-          startAt={screen.startAt}
+          startAt={route.startAt}
+          beginner={mode === "website" && name !== LOCAL_PACK}
         />
       </>
     );
   }
-  if (screen.kind === "brief" && load !== null && load.ok) {
+  if (route.kind === "brief" && load !== null && load.ok) {
     return (
       <>
         {topBar}
-        <BriefScreen lines={screen.lines} pack={load.pack} onLink={followLink} onBack={showList} />
+        <BriefScreen lines={route.lines} pack={load.pack} onLink={followLink} onBack={showList} />
       </>
     );
   }
-  if (screen.kind === "planted" && runner !== null && usable !== null) {
+  if (route.kind === "planted" && runner !== null && usable !== null) {
     return (
       <>
         {topBar}
         <PlantedBug
           usable={usable}
           runner={runner}
-          initialText={screen.text}
+          initialText={route.text}
           onExposed={onExposed}
           onBack={showList}
         />
@@ -150,8 +242,13 @@ function App() {
       onPlanted={openPlanted}
       onBrief={openBrief}
       repoLabel={repoLabel}
+      onHome={mode === "website" ? openHome : undefined}
     />
   );
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 type Held = { runner: Runner; stop?: ReturnType<typeof setTimeout> };

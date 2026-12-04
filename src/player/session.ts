@@ -27,6 +27,22 @@ export function setExposed(s: SessionRecord, text: string): SessionRecord {
   return { ...s, exposed: text };
 }
 
+// One record per pack. The website moves between example packs in one page load, so a
+// brief counts and links only the answers given on its own pack's functions.
+export type Sessions = ReadonlyMap<string, SessionRecord>;
+
+export function sessionOf(sessions: Sessions, pack: string): SessionRecord {
+  return sessions.get(pack) ?? EMPTY_SESSION;
+}
+
+export function updateSession(
+  sessions: Sessions,
+  pack: string,
+  change: (s: SessionRecord) => SessionRecord,
+): Sessions {
+  return new Map(sessions).set(pack, change(sessionOf(sessions, pack)));
+}
+
 export function briefFacts(s: SessionRecord, usable: UsableBug | null): BriefFacts {
   return {
     predictions: s.predictions.map((p) => ({ ...p })),

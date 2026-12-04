@@ -1,9 +1,22 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import buggyText from "../../public/examples/buggy-1978.json?raw";
+import crosscheckText from "../../public/examples/crosscheck.json?raw";
+import { buildBrief, lineText } from "../engine/brief.ts";
 import type { Prediction } from "../engine/brief.ts";
+import type { RoomPack } from "../engine/types.ts";
+import { usableDefenseBug } from "./pack.ts";
 import type { UsableBug } from "./pack.ts";
-import type { SessionRecord } from "./session.ts";
-import { EMPTY_SESSION, addFiled, addPrediction, briefFacts, setExposed } from "./session.ts";
+import type { SessionRecord, Sessions } from "./session.ts";
+import {
+  EMPTY_SESSION,
+  addFiled,
+  addPrediction,
+  briefFacts,
+  sessionOf,
+  setExposed,
+  updateSession,
+} from "./session.ts";
 
 const usable: UsableBug = {
   bug: { roomId: "src/a.ts#f", rule: "compare-flip", line: 2, code: "", bundle: "x" },
@@ -50,6 +63,50 @@ describe("session examples", () => {
     const s = setExposed(EMPTY_SESSION, "[1, 2]");
     expect(EMPTY_SESSION.exposed).toBeNull();
     expect(briefFacts(s, usable).planted).toEqual({ roomId: "src/a.ts#f", found: true });
+  });
+});
+
+// Regression: the website opens both example packs in one page load. An answer in the
+// 1978 room counted in the CrossCheck brief and its link pointed at a function not there.
+describe("one session per pack", () => {
+  const crosscheck = JSON.parse(crosscheckText) as RoomPack;
+  const buggy = JSON.parse(buggyText) as RoomPack;
+
+  it("keeps each pack's answers apart and changes no earlier map", () => {
+    const empty: Sessions = new Map();
+    const one = updateSession(empty, "buggy-1978", (s) =>
+      addPrediction(s, { roomId: "subtract.js#subtract", index: 0, right: false }),
+    );
+    const two = updateSession(one, "crosscheck", (s) => setExposed(s, "750"));
+    expect(empty.size).toBe(0);
+    expect(sessionOf(one, "crosscheck")).toBe(EMPTY_SESSION);
+    expect(sessionOf(two, "buggy-1978").predictions).toHaveLength(1);
+    expect(sessionOf(two, "crosscheck")).toEqual({ predictions: [], exposed: "750", filed: [] });
+  });
+
+  it("builds the CrossCheck brief from CrossCheck answers only, so its link opens a CrossCheck function", () => {
+    let s: Sessions = new Map();
+    s = updateSession(s, "buggy-1978", (r) =>
+      addPrediction(r, { roomId: "subtract.js#subtract", index: 0, right: false }),
+    );
+    s = updateSession(s, "crosscheck", (r) =>
+      addPrediction(r, { roomId: "src/lib/leaderboard.ts#topScores", index: 1, right: false }),
+    );
+    const lines = buildBrief(
+      briefFacts(sessionOf(s, "crosscheck"), usableDefenseBug(crosscheck)),
+      crosscheck,
+    );
+    const first = lines[0];
+    expect(lineText(first)).toBe("0 of 1 prediction right.");
+    expect(first.link).toEqual({ kind: "function", roomId: "src/lib/leaderboard.ts#topScores", index: 1 });
+    const ids = new Set(crosscheck.rooms.map((r) => r.id));
+    for (const line of lines) {
+      for (const target of [line.link, ...line.parts.map((p) => p.link)]) {
+        if (target?.kind === "function") expect(ids.has(target.roomId)).toBe(true);
+      }
+    }
+    const brief1978 = buildBrief(briefFacts(sessionOf(s, "buggy-1978"), usableDefenseBug(buggy)), buggy);
+    expect(lineText(brief1978[0])).toBe("0 of 1 prediction right.");
   });
 });
 

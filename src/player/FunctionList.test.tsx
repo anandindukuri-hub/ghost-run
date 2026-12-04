@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { DefenseBug, Room, RoomPack } from "../engine/types.ts";
-import { FunctionList, HomeScreen } from "./FunctionList.tsx";
+import crosscheckText from "../../public/examples/crosscheck.json?raw";
+import text1978 from "../../public/examples/buggy-1978.json?raw";
+import { FunctionList, HomeScreen, functionOrder } from "./FunctionList.tsx";
 import { usableDefenseBug } from "./pack.ts";
 import type { PackResult } from "./pack.ts";
 
@@ -158,5 +160,121 @@ describe("Brief on the home screen", () => {
     );
     expect(html).not.toContain("brief-button");
     expect(html).not.toMatch(/>Brief</);
+  });
+});
+
+describe("the large title", () => {
+  const shown = pack();
+  const title = (onHome?: () => void) => {
+    const html = renderToStaticMarkup(
+      <HomeScreen
+        load={{ ok: true, name: shown.repo, pack: shown }}
+        onOpen={() => {}}
+        usable={null}
+        onPlanted={() => {}}
+        onBrief={() => {}}
+        onHome={onHome}
+      />,
+    );
+    return html.slice(html.indexOf('<h1 class="home-title">'), html.indexOf("</h1>") + 5);
+  };
+
+  it("is one link to the home page holding the mark and the name when onHome is given", () => {
+    const h1 = title(() => {});
+    expect(h1).toContain('<a class="home-title-link" href="/">');
+    expect(h1.match(/<a /g)).toHaveLength(1);
+    expect(h1.indexOf('class="ghost-mark"')).toBeGreaterThan(h1.indexOf("<a "));
+    expect(h1).toContain("Ghost Run</a></h1>");
+  });
+
+  it("holds no link without onHome", () => {
+    const h1 = title();
+    expect(h1).not.toContain("<a ");
+    expect(h1).toContain("Ghost Run</h1>");
+  });
+});
+
+function runRoom(name: string, usedBy: number, startHere?: boolean): Room {
+  return {
+    ...larger,
+    id: `src/math.ts#${name}`,
+    name,
+    usedBy,
+    ...(startHere === undefined ? {} : { startHere }),
+  };
+}
+
+// Each group's heading and the names it lists, top to bottom.
+function groups(rooms: Room[]): { heading: string; names: string[] }[] {
+  const html = renderToStaticMarkup(<FunctionList rooms={rooms} onOpen={() => {}} />);
+  return html
+    .split('<div class="function-list-group">')
+    .slice(1)
+    .map((part) => ({
+      heading: /<h2 class="function-list-heading">([^<]*)<\/h2>/.exec(part)?.[1] ?? "",
+      names: [...part.matchAll(/<span class="function-list-name">([^<]*)<\/span>/g)].map((m) => m[1]),
+    }));
+}
+
+describe("functionOrder", () => {
+  it("puts Start here rooms first in pack order, then the rest by usedBy with ties in pack order", () => {
+    const rooms = [
+      runRoom("a", 1),
+      runRoom("b", 0, true),
+      runRoom("c", 5),
+      send,
+      runRoom("d", 1),
+      runRoom("e", 9, true),
+      runRoom("f", 5, false),
+    ];
+    expect(functionOrder(rooms).map((room) => room.name)).toEqual(["b", "e", "c", "f", "a", "d"]);
+  });
+
+  it("leaves read rooms out", () => {
+    expect(functionOrder([send, { ...send, startHere: true }])).toEqual([]);
+  });
+});
+
+describe("the Start here list", () => {
+  it("is the first group and no function shows in two groups", () => {
+    const shown = groups([runRoom("a", 3), runRoom("b", 0, true), send, runRoom("c", 1, true)]);
+    expect(shown.map((g) => g.heading)).toEqual([
+      "Start here",
+      "Functions you can run",
+      "Functions you cannot run here",
+    ]);
+    expect(shown[0].names).toEqual(["b", "c"]);
+    const all = shown.flatMap((g) => g.names);
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("draws its rows as the other run rows", () => {
+    const html = renderToStaticMarkup(
+      <FunctionList rooms={[runRoom("b", 0, true)]} onOpen={() => {}} />,
+    );
+    expect(html).toContain(
+      '<li class="function-list-item"><button type="button" class="function-list-button"><span class="function-list-name">b</span>',
+    );
+  });
+
+  it("does not show for a pack with no Start here function", () => {
+    const shown = groups([runRoom("a", 3), runRoom("b", 0, false), send]);
+    expect(shown.map((g) => g.heading)).not.toContain("Start here");
+    expect(shown[0].heading).toBe("Functions you can run");
+  });
+
+  it("lists partySize then clock for the committed CrossCheck pack", () => {
+    const committed = JSON.parse(crosscheckText) as RoomPack;
+    const shown = groups(committed.rooms);
+    expect(shown[0]).toEqual({ heading: "Start here", names: ["partySize", "clock"] });
+    expect(shown.slice(1).flatMap((g) => g.names)).not.toContain("partySize");
+    expect(shown.slice(1).flatMap((g) => g.names)).not.toContain("clock");
+  });
+
+  it("lists subtract for the committed 1978 pack", () => {
+    const committed = JSON.parse(text1978) as RoomPack;
+    const shown = groups(committed.rooms);
+    expect(shown[0]).toEqual({ heading: "Start here", names: ["subtract"] });
+    expect(shown.slice(1).flatMap((g) => g.names)).not.toContain("subtract");
   });
 });

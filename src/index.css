@@ -16,13 +16,17 @@
   --color-right: #4fa3ff;
   --color-wrong: #f5a524;
   --color-ink: #000000; /* black words on a filled pill */
+  --color-focus: #ffffff; /* the focus ring, white in the 1978 room too */
 
   /* Alpha steps */
   --white-2: rgb(255 255 255 / 0.02);
   --white-8: rgb(255 255 255 / 0.08);
+  --white-9: rgb(255 255 255 / 0.09);
   --white-10: rgb(255 255 255 / 0.1);
   --white-12: rgb(255 255 255 / 0.12);
+  --white-16: rgb(255 255 255 / 0.16);
   --white-20: rgb(255 255 255 / 0.2);
+  --white-22: rgb(255 255 255 / 0.22);
   --white-28: rgb(255 255 255 / 0.28);
   --white-32: rgb(255 255 255 / 0.32);
   --white-35: rgb(255 255 255 / 0.35);
@@ -55,6 +59,11 @@
   --glow-1978-mark: drop-shadow(0 0 6px var(--green-55)) drop-shadow(0 0 20px var(--green-20));
   --glow-1978-line: 0 0 10px var(--green-70);
   --scanlines-1978: repeating-linear-gradient(to bottom, var(--green-8) 0 1px, transparent 1px 3px);
+
+  /* The home page only: the title's glow and the two lights */
+  --glow-title: 0 0 40px var(--white-22);
+  --light-replay: radial-gradient(closest-side, var(--white-16), transparent);
+  --light-top: radial-gradient(closest-side, var(--white-9), transparent);
 
   /* Radii */
   --radius-small: 8px;
@@ -134,7 +143,7 @@ a {
 
 /* The focus ring: a 2 px white outline 3 px out with a soft white ring around it. */
 :focus-visible {
-  outline: 2px solid var(--color-glow);
+  outline: 2px solid var(--color-focus);
   outline-offset: 3px;
   box-shadow: var(--ring-focus);
 }

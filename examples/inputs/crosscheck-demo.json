@@ -1,8 +1,9 @@
 {
-  "startHere": ["src/lib/booking.ts#partySize"],
+  "startHere": ["src/lib/booking.ts#partySize", "src/components/new/hours.ts#clock"],
   "inputs": {
     "src/components/kit/typo.ts#smart": ["[\"wait...\"]", "[\"it's here\"]"],
     "src/lib/leaderboard.ts#topScores": ["[[10, 9, 2]]", "[[100, 25, 3]]"],
-    "src/lib/booking.ts#partySize": ["[\"2\", \"1\"]", "[\"4\", \"0\"]", "[\"1\", \"3\"]", "[\"10\", \"2\"]"]
+    "src/lib/booking.ts#partySize": ["[\"2\", \"1\"]", "[\"4\", \"0\"]", "[\"1\", \"3\"]", "[\"10\", \"2\"]"],
+    "src/components/new/hours.ts#clock": ["[750]", "[30]", "[720]", "[45]"]
   }
 }

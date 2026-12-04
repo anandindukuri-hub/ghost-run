@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "analyze": "node tools/analyze.ts",
+    "build:examples": "node tools/examples.ts",
     "local": "node tools/local.ts",
     "demo:loop": "vitest run src/engine/sandbox.test.ts -t \"an endless loop stops as a timeout\"",
     "demo:network": "vitest run src/engine/sandbox.test.ts -t \"fetch is not defined in the sandbox\""

@@ -122,6 +122,11 @@ describe("PlantedBug call row and Check", () => {
     );
   });
 
+  // A form field with neither id nor name shows up as an issue in the browser's tools.
+  it("names the box", () => {
+    expect(render(true)).toMatch(/<input [^>]*class="answer-box"[^>]* name="input"/);
+  });
+
   it("reads Starting the sandbox… and is disabled before ready", () => {
     expect(render(false)).toContain(
       '<button type="submit" class="check-button" disabled="">Starting the sandbox…</button>',

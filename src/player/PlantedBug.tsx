@@ -90,8 +90,10 @@ export function PlantedBug({ usable, runner, initialText, onExposed, onBack }: P
     }
   }
 
+  // A pressed Check turns disabled while it runs, so the box takes the focus.
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    box.current?.focus();
     void check();
   }
 
@@ -124,6 +126,7 @@ export function PlantedBug({ usable, runner, initialText, onExposed, onBack }: P
             ref={box}
             type="text"
             className="answer-box"
+            name="input"
             aria-labelledby={askId}
             value={text}
             readOnly={exposed}

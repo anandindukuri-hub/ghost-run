@@ -6,6 +6,7 @@ import { loadQuickJS } from "../../tools/node-sandbox.ts";
 import { readAnswer } from "./answer.ts";
 import { decode, encode } from "./encode.ts";
 import { grade } from "./grade.ts";
+import { holdsFunction, printValue } from "./literal.ts";
 
 let quickjs: QuickJSWASMModule;
 
@@ -78,5 +79,22 @@ describe("readAnswer", () => {
     );
     // Many of these answers hold commas. Each one still reads as one value.
     expect(commas).toBeGreaterThan(runs / 10);
+  });
+});
+
+describe("readAnswer and printValue", () => {
+  // Feature: website-and-deploy, Property 4: The Value_Printer and the Answer_Reader round trip
+  // **Validates: Requirements 19.7, 14.3, 18.2**
+  it("reads the printed text of every Printable value back as a value that grades equal", () => {
+    const printable = valueArb.filter((v) => !holdsFunction(v));
+    fc.assert(
+      fc.property(printable, (v) => {
+        const read = readAnswer(quickjs, printValue(v));
+        expect(read).toEqual({ ok: true, value: expect.any(String) });
+        assert(read.ok);
+        expect(grade(v, decode(read.value))).toEqual({ equal: true });
+      }),
+      { numRuns: 300 },
+    );
   });
 });

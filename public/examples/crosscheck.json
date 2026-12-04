@@ -1,0 +1,191 @@
+{
+  "repo": "crosscheck-demo",
+  "generatedAt": "2026-12-04T18:46:56.645Z",
+  "rooms": [
+    {
+      "id": "src/lib/booking.ts#partySize",
+      "file": "src/lib/booking.ts",
+      "name": "partySize",
+      "line": 2,
+      "code": "export function partySize(adults: string, kids: string) {\n  return adults + kids;\n}",
+      "tier": "run",
+      "usedBy": 0,
+      "params": [
+        {
+          "name": "adults",
+          "type": "string"
+        },
+        {
+          "name": "kids",
+          "type": "string"
+        }
+      ],
+      "returns": "unknown",
+      "bundle": "(() => {\n  // src/lib/booking.ts\n  function partySize(adults, kids) {\n    return adults + kids;\n  }\n\n  // ghost-run-entry.js\n  globalThis.__room = partySize;\n})();\n",
+      "inputs": [
+        "[\"2\", \"1\"]",
+        "[\"4\", \"0\"]",
+        "[\"1\", \"3\"]",
+        "[\"10\", \"2\"]",
+        "[\"\", \"\"]",
+        "[\"\", \"a\"]",
+        "[\"\", \"Ana\"]",
+        "[\"\", \"wait...\"]"
+      ],
+      "ghosts": [
+        {
+          "rule": "plus-adds",
+          "line": 3,
+          "before": "  return adults + kids;",
+          "after": "  return Number(adults) + Number(kids);",
+          "bundle": "(() => {\n  // src/lib/booking.ts\n  function partySize(adults, kids) {\n    return Number(adults) + Number(kids);\n  }\n\n  // ghost-run-entry.js\n  globalThis.__room = partySize;\n})();\n",
+          "outputs": [
+            "3",
+            "4",
+            "4",
+            "12",
+            "0",
+            "{\"$t\":\"num\",\"v\":\"NaN\"}",
+            "{\"$t\":\"num\",\"v\":\"NaN\"}",
+            "{\"$t\":\"num\",\"v\":\"NaN\"}"
+          ]
+        }
+      ],
+      "planted": true,
+      "startHere": true,
+      "outputs": [
+        "\"21\"",
+        "\"40\"",
+        "\"13\"",
+        "\"102\"",
+        "\"\"",
+        "\"a\"",
+        "\"Ana\"",
+        "\"wait...\""
+      ]
+    },
+    {
+      "id": "src/components/new/hours.ts#clock",
+      "file": "src/components/new/hours.ts",
+      "name": "clock",
+      "line": 53,
+      "code": "function clock(mins: number) {\n  const m = mins % (24 * 60);\n  if (m === 0) return \"midnight\";\n  const h = Math.floor(m / 60);\n  const mm = m % 60;\n  const h12 = h % 12 || 12;\n  return `${h12}${mm ? `:${String(mm).padStart(2, \"0\")}` : \"\"} ${h < 12 ? \"AM\" : \"PM\"}`;\n}",
+      "tier": "run",
+      "usedBy": 7,
+      "params": [
+        {
+          "name": "mins",
+          "type": "number"
+        }
+      ],
+      "returns": "unknown",
+      "bundle": "(() => {\n  // src/components/new/hours.ts\n  function clock(mins) {\n    const m = mins % (24 * 60);\n    if (m === 0) return \"midnight\";\n    const h = Math.floor(m / 60);\n    const mm = m % 60;\n    const h12 = h % 12 || 12;\n    return `${h12}${mm ? `:${String(mm).padStart(2, \"0\")}` : \"\"} ${h < 12 ? \"AM\" : \"PM\"}`;\n  }\n\n  // ghost-run-entry.js\n  globalThis.__room = clock;\n})();\n",
+      "inputs": [
+        "[750]",
+        "[30]",
+        "[720]",
+        "[45]",
+        "[1]",
+        "[2]",
+        "[9]",
+        "[10]"
+      ],
+      "ghosts": [
+        {
+          "rule": "or-keeps-zero",
+          "line": 58,
+          "before": "  const h12 = h % 12 || 12;",
+          "after": "  const h12 = h % 12 ?? 12;",
+          "bundle": "(() => {\n  // src/components/new/hours.ts\n  function clock(mins) {\n    const m = mins % (24 * 60);\n    if (m === 0) return \"midnight\";\n    const h = Math.floor(m / 60);\n    const mm = m % 60;\n    const h12 = h % 12;\n    return `${h12}${mm ? `:${String(mm).padStart(2, \"0\")}` : \"\"} ${h < 12 ? \"AM\" : \"PM\"}`;\n  }\n\n  // ghost-run-entry.js\n  globalThis.__room = clock;\n})();\n",
+          "outputs": [
+            "\"0:30 PM\"",
+            "\"0:30 AM\"",
+            "\"0 PM\"",
+            "\"0:45 AM\"",
+            "\"0:01 AM\"",
+            "\"0:02 AM\"",
+            "\"0:09 AM\"",
+            "\"0:10 AM\""
+          ]
+        }
+      ],
+      "startHere": true,
+      "outputs": [
+        "\"12:30 PM\"",
+        "\"12:30 AM\"",
+        "\"12 PM\"",
+        "\"12:45 AM\"",
+        "\"12:01 AM\"",
+        "\"12:02 AM\"",
+        "\"12:09 AM\"",
+        "\"12:10 AM\""
+      ]
+    },
+    {
+      "id": "src/lib/leaderboard.ts#topScores",
+      "file": "src/lib/leaderboard.ts",
+      "name": "topScores",
+      "line": 2,
+      "code": "export function topScores(scores: number[]) {\n  return scores.sort().reverse();\n}",
+      "tier": "run",
+      "usedBy": 0,
+      "params": [
+        {
+          "name": "scores",
+          "type": "number[]"
+        }
+      ],
+      "returns": "unknown",
+      "bundle": "(() => {\n  // src/lib/leaderboard.ts\n  function topScores(scores) {\n    return scores.sort().reverse();\n  }\n\n  // ghost-run-entry.js\n  globalThis.__room = topScores;\n})();\n",
+      "inputs": [
+        "[[10, 9, 2]]",
+        "[[100, 25, 3]]",
+        "[[5, 40, 300]]",
+        "[[1, 10, 2]]",
+        "[[]]",
+        "[[1]]",
+        "[[3, 1, 2]]",
+        "[[0, 5]]"
+      ],
+      "ghosts": [
+        {
+          "rule": "sort-numeric",
+          "line": 3,
+          "before": "  return scores.sort().reverse();",
+          "after": "  return scores.sort((a, b) => a - b).reverse();",
+          "bundle": "(() => {\n  // src/lib/leaderboard.ts\n  function topScores(scores) {\n    return scores.sort((a, b) => a - b).reverse();\n  }\n\n  // ghost-run-entry.js\n  globalThis.__room = topScores;\n})();\n",
+          "outputs": [
+            "[10,9,2]",
+            "[100,25,3]",
+            "[300,40,5]",
+            "[10,2,1]",
+            "[]",
+            "[1]",
+            "[3,2,1]",
+            "[5,0]"
+          ]
+        }
+      ],
+      "planted": true,
+      "outputs": [
+        "[9,2,10]",
+        "[3,25,100]",
+        "[5,40,300]",
+        "[2,10,1]",
+        "[]",
+        "[1]",
+        "[3,2,1]",
+        "[5,0]"
+      ]
+    }
+  ],
+  "defenseBugs": [
+    {
+      "roomId": "src/components/new/hours.ts#clock",
+      "rule": "compare-flip",
+      "line": 59,
+      "code": "function clock(mins: number) {\n  const m = mins % (24 * 60);\n  if (m === 0) return \"midnight\";\n  const h = Math.floor(m / 60);\n  const mm = m % 60;\n  const h12 = h % 12 || 12;\n  return `${h12}${mm ? `:${String(mm).padStart(2, \"0\")}` : \"\"} ${h <= 12 ? \"AM\" : \"PM\"}`;\n}",
+      "bundle": "(() => {\n  // src/components/new/hours.ts\n  function clock(mins) {\n    const m = mins % (24 * 60);\n    if (m === 0) return \"midnight\";\n    const h = Math.floor(m / 60);\n    const mm = m % 60;\n    const h12 = h % 12 || 12;\n    return `${h12}${mm ? `:${String(mm).padStart(2, \"0\")}` : \"\"} ${h <= 12 ? \"AM\" : \"PM\"}`;\n  }\n\n  // ghost-run-entry.js\n  globalThis.__room = clock;\n})();\n"
+    }
+  ]
+}

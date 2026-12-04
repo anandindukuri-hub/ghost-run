@@ -47,6 +47,16 @@
   flex: none;
 }
 
+/* On the website the large title is a link to the home page. */
+.home-title-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--color-text);
+  text-decoration: none;
+  border-radius: var(--radius-small);
+}
+
 /* Your repo: <folder name>, in local mode only. */
 .repo-label {
   color: var(--color-muted);
@@ -116,8 +126,11 @@
 .check-button,
 .next-button,
 .back-button,
+.home-about-button,
 .function-screen-list-button,
-.flip-button {
+.flip-button,
+.help-button,
+.about-close {
   box-sizing: border-box;
   min-height: 44px;
   padding: 0 16px;
@@ -134,12 +147,14 @@
 /* Small pills, like Functions. An invisible 6 px above and below the 1 px border makes
    the click target 44 px without moving anything. */
 .back-button,
+.home-about-button,
 .function-screen-list-button {
   position: relative;
   min-height: 32px;
 }
 
 .back-button::before,
+.home-about-button::before,
 .function-screen-list-button::before {
   content: "";
   position: absolute;
@@ -151,8 +166,11 @@
 .check-button:hover:not(:disabled),
 .next-button:hover:not(:disabled),
 .back-button:hover:not(:disabled),
+.home-about-button:hover:not(:disabled),
 .function-screen-list-button:hover:not(:disabled),
-.flip-button:hover:not(:disabled) {
+.flip-button:hover:not(:disabled),
+.help-button:hover:not(:disabled),
+.about-close:hover {
   background: var(--white-8);
 }
 
@@ -210,7 +228,8 @@
 .next-button:disabled,
 .back-button:disabled,
 .function-screen-list-button:disabled,
-.flip-button:disabled {
+.flip-button:disabled,
+.help-button:disabled {
   background: var(--color-raised);
   color: var(--color-soft);
   border-color: var(--color-raised);
@@ -332,8 +351,17 @@
 .function-list :focus-visible,
 .brief-card:focus-visible,
 .brief-card :focus-visible,
+.about-backdrop :focus-visible,
+.copy-box-text:focus-visible,
+.ghost-answer-line:focus-visible,
 .top-bar-home:focus-visible {
   outline-offset: -2px;
+}
+
+/* A part the keyboard reaches by scrolling the page up stops below the sticky top bar,
+   so its focus ring never hides under the glass. */
+html {
+  scroll-padding-top: 64px;
 }
 
 .function-list-name {
@@ -342,6 +370,14 @@
 
 .function-list-file {
   color: var(--color-muted);
+}
+
+/* A long name or path breaks inside the row at 390 px wide instead of widening it. */
+.function-list-name,
+.function-list-file,
+.function-screen-name,
+.function-screen-file {
+  overflow-wrap: anywhere;
 }
 
 .function-list-why,
@@ -375,6 +411,19 @@
 
 .function-screen-file {
   color: var(--color-soft);
+}
+
+/* The file, then the purpose line on the same row when it fits. */
+.function-screen-file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 16px;
+}
+
+.function-screen-purpose {
+  font-size: 14px;
+  color: var(--color-muted);
 }
 
 /* A tag: a flag and the words, never color alone. It never looks like a button. */
@@ -483,6 +532,24 @@
   color: var(--color-soft);
 }
 
+/* The guess line under the question, gone after the first answer. */
+.question-guess {
+  color: var(--color-soft);
+  font-size: 14px;
+}
+
+/* The help row under the answer box: clear pills that fill the box. */
+.help-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A Choice shows its value in the code font, spaces kept. */
+.help-choice code {
+  white-space: pre;
+}
+
 /* The result: a mark and a word, then the color. */
 .result-right .result-state {
   color: var(--color-right);
@@ -554,14 +621,19 @@
   gap: 8px;
 }
 
+/* A flip pill grows to fit its two lines. Only the two equal choices share a row: a zero
+   flex basis in the flip's column would hold the lone pill at 44 px. */
 .flip-button {
-  flex: 1 1 0;
-  min-width: 200px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   text-align: left;
   padding: 8px 24px;
+}
+
+.flip-buttons > .flip-button {
+  flex: 1 1 0;
+  min-width: 200px;
 }
 
 .flip-label {
@@ -570,6 +642,11 @@
 
 .flip-line {
   color: var(--color-soft);
+}
+
+/* On the filled pill the soft grey is too faint, so the line takes the strong line color. */
+.flip > .flip-button:not(:disabled) .flip-line {
+  color: var(--color-line-strong);
 }
 
 .no-single-idea {
@@ -638,8 +715,13 @@
   overflow-wrap: anywhere;
 }
 
+/* A heading may wrap at 390 px wide, but each state keeps its mark and its word together. */
 .ghost-beaten-table th {
   font-weight: 600;
+}
+
+.beaten-right,
+.beaten-wrong {
   white-space: nowrap;
 }
 
@@ -683,6 +765,49 @@
   border: none;
   border-radius: 0;
   padding: 0;
+}
+
+/* Above 900 px, while the ghost's answer shows, its panel takes the right half and the
+   results and the rule card move under the question into the left half's free space.
+   So the mirror and the ghost's answer buttons fit 1152 by 720 and 1440 by 800 together.
+   The 1fr row takes what the ghost's answer needs beyond the left half's parts. */
+@media (min-width: 901px) {
+  .play-row:has(> .play-side > .ghost-answer) {
+    grid-template-areas:
+      "ask answer"
+      "news answer"
+      "beat answer";
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .play-row:has(> .play-side > .ghost-answer) > .question {
+    grid-area: ask;
+  }
+
+  .play-row > .play-side:has(> .ghost-answer) {
+    display: contents;
+  }
+
+  .play-row > .play-side:has(> .ghost-answer) > .play-news {
+    grid-area: news;
+  }
+
+  .play-row > .play-side:has(> .ghost-answer) > .play-beat {
+    grid-area: beat;
+  }
+
+  .play-row > .play-side:has(> .ghost-answer) > .play-news:not(:empty),
+  .play-row > .play-side:has(> .ghost-answer) > .ghost-answer {
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    padding: 16px;
+  }
+
+  .play-row > .play-side:has(> .ghost-answer) > .ghost-answer {
+    grid-area: answer;
+    margin-top: 0;
+  }
 }
 
 .ghost-answer-title {
@@ -1196,9 +1321,15 @@
   gap: 8px;
 }
 
-/* The three result lines read as one block. */
+/* The result lines read as one block: the input on its own line, then the two results on
+   one line when they fit, so the 1978 room's Ghost beaten state fits 1152 by 720. */
 .mirror-results {
-  gap: 0;
+  flex-flow: row wrap;
+  gap: 0 16px;
+}
+
+.mirror-results > :first-child {
+  flex-basis: 100%;
 }
 
 .mirror-results-ghost {
@@ -1303,4 +1434,520 @@
 
 .skin-1978 .play-side:has(> .room-card) > :not(:empty) ~ :not(:empty) {
   margin-top: 16px;
+}
+
+/* ---------------------------------------------------------------------------------------
+   The replay (home page): the topScores mirror read only, with each side's result under
+   its panel. The mirror keeps its own width, at least 50 characters a side, and plays its
+   race in once when it mounts.
+   --------------------------------------------------------------------------------------- */
+.replay {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+
+/* The ch in the columns is the code font's, so the first column matches the line numbers. */
+.replay-results {
+  display: grid;
+  grid-template-columns: var(--replay-columns);
+  font-family: var(--font-code);
+  font-size: 16px;
+}
+
+.replay-result {
+  margin: 0;
+  padding: 0 8px;
+  font-family: var(--font-text);
+  font-size: 16px;
+}
+
+.replay-result-real {
+  grid-column: 2;
+}
+
+.replay-result-ghost {
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.replay-error {
+  margin: 0;
+  background: var(--color-panel);
+  border: 1px solid var(--color-wrong);
+  border-radius: var(--radius-small);
+  padding: 8px 16px;
+}
+
+/* Under 900 px the mirror's panels stack, so the two results stack too. */
+@media (max-width: 900px) {
+  .replay-results {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .replay-result-real,
+  .replay-result-ghost {
+    grid-column: 1;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------
+   The home page (website only): the launch layer. The first screen fits 1152 by 720 and
+   the sections below it scroll with the page, each 120 px below the part above.
+   --------------------------------------------------------------------------------------- */
+.home-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-page .top-bar {
+  justify-content: space-between;
+}
+
+.home-about-button {
+  font-size: 14px;
+}
+
+.home-first,
+.home-more,
+.home-footer {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* The first screen. A soft light of white at 9 percent sits behind its top. */
+.home-first {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-top: 24px;
+}
+
+.home-first::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -48px;
+  left: 0;
+  right: 0;
+  height: 480px;
+  background: var(--light-top);
+  pointer-events: none;
+}
+
+.home-mark {
+  flex: none;
+  animation: home-float 4s ease-in-out 1;
+}
+
+.home-headline {
+  margin-top: 8px;
+  font-size: 80px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  text-shadow: var(--glow-title);
+}
+
+.home-tagline {
+  margin-top: 16px;
+  font-size: 28px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.home-one-line {
+  max-width: 960px;
+  margin-top: 16px;
+  font-size: 28px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--color-soft);
+}
+
+.home-one-line-small {
+  font-size: 20px;
+  letter-spacing: 0;
+}
+
+.home-caption {
+  margin-top: 16px;
+  font-size: 16px;
+  color: var(--color-muted);
+}
+
+/* The replay sits on a panel with a blurred light of white at 16 percent under it. */
+.home-replay {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.home-replay::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 10%;
+  right: 10%;
+  bottom: -40px;
+  height: 120px;
+  background: var(--light-replay);
+  filter: blur(24px);
+  pointer-events: none;
+}
+
+.home-replay-panel {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  padding: 16px;
+}
+
+.home-first > .replay-error {
+  margin-top: 16px;
+}
+
+.home-race {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+/* The home page's one filled pill. */
+.home-race-button {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 24px;
+  background: var(--color-text);
+  color: var(--color-ink);
+  border: 1px solid var(--color-text);
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.home-race-button:hover {
+  box-shadow: var(--glow-button);
+}
+
+.home-race-button:hover:focus-visible {
+  box-shadow: var(--ring-focus), var(--glow-button);
+}
+
+.home-race-line {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+/* Below the first screen: the 1978 link, then the two example cards. */
+.home-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+  margin-top: 120px;
+}
+
+.home-1978-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 28px;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+  text-decoration-thickness: 1px;
+}
+
+.home-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  width: 100%;
+}
+
+/* Each card is one link. */
+.home-card {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  /* 160 px tall, and taller when the words wrap at 390 px wide. */
+  min-height: 160px;
+  padding: 32px;
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.home-card:hover {
+  border-color: var(--color-line-strong);
+}
+
+.home-card-words {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.home-card-name {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.home-card-line {
+  color: var(--color-soft);
+}
+
+/* The round arrow: a circle with a CSS chevron. */
+.home-card-arrow {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+}
+
+.home-card-arrow::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid var(--color-text);
+  border-right: 2px solid var(--color-text);
+  transform: translate(-70%, -50%) rotate(45deg);
+}
+
+.home-card:hover .home-card-arrow {
+  background: var(--white-8);
+}
+
+/* The 1978 card wears the 1978 room's green, as the room's own skin does. */
+.home-card-1978 {
+  --color-panel: var(--green-1978-bg);
+  --color-text: var(--green-1978);
+  --color-soft: var(--green-70);
+  --color-line: var(--green-28);
+  --color-line-strong: var(--green-1978);
+  --white-8: var(--green-8);
+
+  background-color: var(--green-1978-bg);
+  background-image: var(--scanlines-1978);
+  font-family: var(--font-code);
+  text-shadow: var(--glow-1978-text);
+}
+
+/* The footer: a hairline, then the mark and the name in the muted color. */
+.home-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 120px;
+  padding-top: 24px;
+  padding-bottom: 40px;
+  border-top: 1px solid var(--color-line);
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.home-footer .ghost-mark {
+  flex: none;
+}
+
+/* A section waits unseen until it first scrolls into view, then fades up 16 px once. */
+.home-reveal {
+  opacity: 0;
+}
+
+.home-reveal-in {
+  opacity: 1;
+  animation: home-fade-up 600ms var(--ease-hover);
+}
+
+@keyframes home-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes home-float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@media (max-width: 900px) {
+  .home-headline {
+    font-size: 56px;
+  }
+
+  .home-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* With reduced motion nothing on the home page moves: the mark rests, every section simply
+   shows and the replay's mirror shows its end state at once. Each keyframe list gives only
+   the start state, so with no animation every part sits at rest. */
+@media (prefers-reduced-motion: reduce) {
+  .home-mark,
+  .home-reveal,
+  .home-reveal-in,
+  .replay,
+  .replay *,
+  .replay *::before,
+  .replay *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .home-reveal {
+    opacity: 1;
+    transform: none;
+  }
+
+  .home-race-button,
+  .home-about-button,
+  .home-1978-link,
+  .home-card,
+  .home-card-arrow,
+  .about-close,
+  .about-link,
+  .home-title-link,
+  .help-button {
+    transition: none !important;
+  }
+}
+
+/* The About panel: a modal over the home page that scrolls inside itself. Its steps and
+   rules sit as rows in rounded groups, drawn as the function list draws its groups. */
+.about-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--black-72);
+}
+
+.about-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 760px;
+  margin: 40px auto;
+  padding: 40px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+}
+
+.about-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.about-title {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.about-group {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+}
+
+.about-row {
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 16px;
+}
+
+.about-row + .about-row {
+  border-top: 1px solid var(--color-line);
+}
+
+.about-step {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.about-step-number {
+  flex: none;
+  min-width: 16px;
+  font-family: var(--font-code);
+  color: var(--color-muted);
+}
+
+.about-rule {
+  display: flex;
+  flex-direction: column;
+}
+
+.about-rule-truth,
+.about-source {
+  color: var(--color-soft);
+}
+
+.about-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.about-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+
+@media (max-width: 900px) {
+  .about-panel {
+    margin: 16px;
+    padding: 24px;
+  }
 }

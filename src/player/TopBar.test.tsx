@@ -36,6 +36,11 @@ describe("TopBar", () => {
     expect(a.indexOf("<svg")).toBeLessThan(a.indexOf("<span>"));
   });
 
+  it("uses the href it is given", () => {
+    const html = renderToStaticMarkup(<TopBar onHome={() => {}} href="/" />);
+    expect(link(html).startsWith('<a class="top-bar-home" href="/"')).toBe(true);
+  });
+
   it("shows Your repo after the link only when a repo is given", () => {
     const html = bar("crosscheck-demo");
     const label = '<p class="repo-label">Your repo: crosscheck-demo</p>';
