@@ -122,7 +122,7 @@ Ghost Run is built on study methods with strong evidence: in a review of 10 stud
 ## Under the hood
 
 ```mermaid
-flowchart LR
+flowchart TD
   repo["Your TypeScript repo"] --> analyzer["Analyzer: runs each function and proves each ghost"]
   analyzer --> race["Predict, then race your ghost"]
   race --> beat["The code's answer: beat your ghost"]
