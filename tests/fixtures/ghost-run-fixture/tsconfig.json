@@ -1,0 +1,10 @@
+{
+  // A comment and trailing commas: the Analyzer must still read this file.
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@/*": ["./src/*"],
+    },
+  },
+  "include": ["src"],
+}

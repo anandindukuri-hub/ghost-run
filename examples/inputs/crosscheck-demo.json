@@ -1,0 +1,7 @@
+{
+  "startHere": [],
+  "inputs": {
+    "src/components/kit/typo.ts#smart": ["[\"wait...\"]", "[\"it's here\"]"],
+    "src/lib/leaderboard.ts#topScores": ["[[10, 9, 2]]", "[[100, 25, 3]]"]
+  }
+}

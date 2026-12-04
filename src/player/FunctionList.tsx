@@ -1,0 +1,102 @@
+// The function list. The home screen shows it under the app name. The function screen
+// opens it from its Functions button and marks the function it shows.
+import type { Room } from "../engine/types.ts";
+import { APP_NAME } from "./copy.ts";
+import type { PackResult } from "./pack.ts";
+
+export type FunctionListProps = {
+  rooms: Room[];
+  onOpen: (room: Room) => void; // called with a run function the student picks
+  currentId?: string; // the id of the function the screen shows now
+};
+
+// Run functions first, then read functions. Only run functions are buttons.
+export function FunctionList({ rooms, onOpen, currentId }: FunctionListProps) {
+  if (rooms.length === 0) {
+    return <p className="function-list-empty">No functions found in this project.</p>;
+  }
+  const run = inTier(rooms, "run");
+  const read = inTier(rooms, "read");
+  return (
+    // Focusable so the keyboard can scroll the list even when it holds no button.
+    <nav className="function-list" aria-label="Functions" tabIndex={0}>
+      {run.length > 0 && (
+        <div className="function-list-group">
+          <h2 className="function-list-heading">Functions you can run</h2>
+          <ul className="function-list-items">
+            {run.map((room) => (
+              <li key={room.id} className="function-list-item">
+                <button
+                  type="button"
+                  className="function-list-button"
+                  aria-current={room.id === currentId ? "true" : undefined}
+                  onClick={() => onOpen(room)}
+                >
+                  <span className="function-list-name">{room.name}</span>{" "}
+                  <span className="function-list-file">{room.file}</span>
+                  {room.id === currentId && (
+                    <>
+                      {" "}
+                      <span className="function-list-current">Shown now</span>
+                    </>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {read.length > 0 && (
+        <div className="function-list-group">
+          <h2 className="function-list-heading">Functions you cannot run here</h2>
+          <ul className="function-list-items">
+            {read.map((room) => (
+              <li key={room.id} className="function-list-item">
+                <div className="function-list-read">
+                  <span className="function-list-name">{room.name}</span>{" "}
+                  <span className="function-list-file">{room.file}</span>{" "}
+                  <span className="function-list-why">{reason(room)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </nav>
+  );
+}
+
+export type HomeScreenProps = {
+  load: PackResult | null; // null while the pack loads
+  onOpen: (room: Room) => void;
+};
+
+// The first screen: the app name, then the function list or the Could not load message.
+export function HomeScreen({ load, onOpen }: HomeScreenProps) {
+  return (
+    <main className="home">
+      <h1 className="home-title">{APP_NAME}</h1>
+      {load !== null && !load.ok && (
+        <p className="home-error" role="alert">
+          {load.message}
+        </p>
+      )}
+      {load !== null && load.ok && <FunctionList rooms={load.pack.rooms} onOpen={onOpen} />}
+    </main>
+  );
+}
+
+// One tier, most used first. sort is stable, so equal counts keep the pack's order.
+function inTier(rooms: Room[], tier: Room["tier"]): Room[] {
+  return rooms.filter((room) => room.tier === tier).sort((a, b) => uses(b) - uses(a));
+}
+
+// The check in pack.ts skips usedBy and why, so a hand edited pack may leave them out.
+function uses(room: Room): number {
+  return Number.isFinite(room.usedBy) ? room.usedBy : 0;
+}
+
+function reason(room: Room): string {
+  const why = typeof room.why === "string" ? room.why.trim() : "";
+  return why === "" ? "no reason given" : why;
+}

@@ -173,7 +173,7 @@ The slice does not include ghosts, the flip, the mirror, the brief, the MCP serv
 
 #### Acceptance Criteria
 
-1. THE Sandbox SHALL provide `runInSandbox(quickjsModule, { bundle, args, timeoutMs, memoryBytes, stackBytes })` with a default `timeoutMs` of 2000, a default `memoryBytes` of 64 MB and a default `stackBytes` of 1 MB.
+1. THE Sandbox SHALL provide `runInSandbox(quickjsModule, { bundle, args, timeoutMs, memoryBytes, stackBytes })` with a default `timeoutMs` of 2000, a default `memoryBytes` of 64 MB and a default `stackBytes` of 96 KB.
 2. THE Sandbox SHALL create a fresh runtime and a fresh context for each run.
 3. THE Sandbox SHALL set the deadline interrupt with `shouldInterruptAfterDeadline`, the memory limit and the stack limit for each run.
 4. THE Sandbox SHALL freeze `Date.now` and `new Date()` with no arguments at `2026-01-01T00:00:00Z` and SHALL seed `Math.random`.

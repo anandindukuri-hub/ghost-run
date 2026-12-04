@@ -128,7 +128,7 @@ export type RunOptions = {
   args: string;          // argument list literal text, for example ["wait..."]
   timeoutMs?: number;    // default 2000
   memoryBytes?: number;  // default 64 * 1024 * 1024
-  stackBytes?: number;   // default 1024 * 1024
+  stackBytes?: number;   // default 96 * 1024
 };
 export type RunResult =
   | { ok: true; value: string; ms: number }   // value is tagged JSON text
@@ -281,10 +281,12 @@ Details:
 
 - A fresh runtime and context are made for each run, then disposed in a `finally`, so no handle leaks.
 - The deadline interrupt uses `shouldInterruptAfterDeadline(Date.now() + timeoutMs)`. The memory limit and the stack limit are set on the runtime.
+- The default stack limit is 96 KB so that QuickJS stops deep recursion before the host's own stack runs out, which in a Chrome Worker is only about 500 KB. Recursion past about 510 levels then stops inside QuickJS with `InternalError: stack overflow` and `kind: "error"`.
 - The prelude is plain JavaScript evaluated inside the context. It redefines `Date` so `Date.now()` returns the fixed epoch 1767225600000 (2026-01-01T00:00:00Z) and `new Date()` with no arguments returns a date at that epoch, while `new Date(x)` with arguments keeps the normal behavior. It replaces `Math.random` with a small seeded generator (a fixed seed), so runs are repeatable. The prelude installs no host function.
 - `args` is the argument list literal text. It is spliced into the eval string `__enc(__room.apply(null, <args>))`, which is safe because it runs inside QuickJS.
 - `value` is the tagged JSON text. The caller decodes it with `decode`. This keeps `decode` outside the sandbox.
 - Error mapping: a deadline interrupt becomes `kind: "timeout"`. An out of memory error becomes `kind: "memory"`. Any other throw becomes `kind: "error"`. The message is built as `name + ": " + message`, for example `ReferenceError: 'fetch' is not defined`. The sandbox never installs `fetch`, timers or any host function, so a bundle that calls `fetch` throws a `ReferenceError` that names `fetch`.
+- Host failure: the host itself can fail during a run, for example when its own stack runs out on very deep nesting. Then `runInSandbox` throws instead of returning a result. It marks that QuickJS module as broken. It does not dispose the context or the runtime, because freeing the runtime then aborts on the objects the failed run left behind. Every later call with that module throws at once, so the caller must load QuickJS again. In Node, `runBundle` in `tools/node-sandbox.ts` drops its cached module and throws the error again, so the next run loads a fresh QuickJS. The Worker (task 8.2) catches the throw, loads QuickJS again and reports the run as `kind: "error"` with the error's message. The page then gets an answer at once and does not wait for its 3 second watchdog.
 
 ### The answer reader
 
@@ -508,6 +510,7 @@ For any string that holds a character other than a letter, a digit, a dash or an
 | Sandbox | run passes the memory limit | return `{ ok: false, kind: "memory", message }` |
 | Sandbox | bundle throws, for example calls `fetch` | return `{ ok: false, kind: "error", message }` with `name: message`, for example `ReferenceError: 'fetch' is not defined` |
 | Sandbox | any outcome | dispose the context and the runtime in a `finally`, leak no handle |
+| Sandbox | the host itself fails during a run, for example its own stack runs out | throw instead of returning a result, mark that QuickJS module as broken, do not dispose the context or the runtime. Every later call with that module throws. The Worker loads QuickJS again and reports the run as `kind: "error"` with the error's message |
 | Answer reader | text is not exactly one value | return `{ ok: false, message: "Type one value. Use [ ] for a list." }` |
 | Answer reader | syntax error or a throw | return `{ ok: false, message }` in plain words from the error name and text |
 | Runner | Worker does not answer a single run within 3 seconds | terminate the Worker, start a new one, treat the run as a timeout |

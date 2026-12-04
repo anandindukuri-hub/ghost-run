@@ -1,0 +1,27 @@
+{
+  "repo": "crosscheck-demo",
+  "generatedAt": "2026-01-01T00:00:00.000Z",
+  "rooms": [
+    {
+      "id": "src/components/kit/typo.ts#smart",
+      "file": "src/components/kit/typo.ts",
+      "name": "smart",
+      "line": 4,
+      "code": "export function smart(s: string): string {\n  return s\n    .replace(/\\.\\.\\./g, \"…\")\n    .replace(/(\\w)'(\\w)/g, \"$1’$2\")\n    .replace(/(^|[\\s([{-])'/g, \"$1‘\")\n    .replace(/'/g, \"’\")\n    .replace(/(^|[\\s([{-])\"/g, \"$1“\")\n    .replace(/\"/g, \"”\");\n}",
+      "tier": "run",
+      "usedBy": 0,
+      "params": [
+        {
+          "name": "s",
+          "type": "string"
+        }
+      ],
+      "returns": "string",
+      "bundle": "(() => { function smart(s){ return s.replace(/\\.\\.\\./g,\"\\u2026\").replace(/(\\w)'(\\w)/g,\"$1\\u2019$2\").replace(/(^|[\\s([{-])'/g,\"$1\\u2018\").replace(/'/g,\"\\u2019\").replace(/(^|[\\s([{-])\"/g,\"$1\\u201c\").replace(/\"/g,\"\\u201d\"); } globalThis.__room = smart; })();",
+      "inputs": [
+        "[\"wait...\"]"
+      ],
+      "ghosts": []
+    }
+  ]
+}
