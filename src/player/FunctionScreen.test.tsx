@@ -17,6 +17,7 @@ const runner: Runner = {
   isReady: () => true,
   subscribe: () => () => {},
   check: () => Promise.resolve({ kind: "timeout" }),
+  runTwice: () => Promise.resolve({ kind: "timeout" }),
   read: () => Promise.resolve(null),
   terminate: () => {},
 };
@@ -147,6 +148,44 @@ describe("FunctionScreen", () => {
   });
 });
 
+describe("FunctionScreen with the session props", () => {
+  function withSession(shown: Room, repoLabel?: string): string {
+    return renderToStaticMarkup(
+      <FunctionScreen
+        room={shown}
+        rooms={[shown]}
+        runner={runner}
+        onOpen={() => {}}
+        mode={repoLabel === undefined ? "website" : "local"}
+        repoLabel={repoLabel}
+        onPrediction={() => {}}
+        onFiled={() => {}}
+      />,
+    );
+  }
+
+  it.each([
+    ["the first input", room, undefined],
+    ["local mode", room, "crosscheck-demo"],
+    ["a planted function", { ...room, planted: true }, undefined],
+    ["no inputs", { ...room, inputs: [] }, undefined],
+    ["the 1978 room", room1978, undefined],
+  ] as [string, Room, string | undefined][])(
+    "draws the same markup on %s with or without them",
+    (_, shown, repoLabel) => {
+      expect(withSession(shown, repoLabel)).toBe(render(shown, repoLabel));
+    },
+  );
+
+  it("shows neither new button", () => {
+    for (const html of [render(room), withSession(room, "crosscheck-demo")]) {
+      expect(html).not.toContain("Expose the planted bug");
+      expect(html).not.toContain("planted-button");
+      expect(html).not.toMatch(/<button[^>]*>[^<]*Brief/);
+    }
+  });
+});
+
 describe("the 1978 room", () => {
   const card = ROOM_1978_CARD.replace(/'/g, "&#x27;");
 
@@ -261,5 +300,57 @@ describe("the word function on screen", () => {
     expect(saysRoom("<p>Open the 1978 room</p>")).toBe(false);
     expect(saysRoom("<p>Open this room</p>")).toBe(true);
     expect(saysRoom('<button aria-label="Rooms">x</button>')).toBe(true);
+  });
+});
+
+describe("FunctionScreen startAt from a brief link", () => {
+  const three: Room = { ...room, inputs: [...room.inputs, "[[5, 40, 300]]"] };
+
+  function at(shown: Room, startAt?: number): string {
+    return renderToStaticMarkup(
+      <FunctionScreen
+        room={shown}
+        rooms={[shown]}
+        runner={runner}
+        onOpen={() => {}}
+        mode="website"
+        startAt={startAt}
+      />,
+    );
+  }
+
+  function asked(html: string): string | undefined {
+    return /<code class="question-call">([^<]*)<\/code>/.exec(html)?.[1];
+  }
+
+  it("opens on the input it names in place of the first", () => {
+    const html = at(three, 2);
+    expect(asked(html)).toBe("topScores([5, 40, 300])");
+    expect(html).not.toContain("[10, 9, 2]");
+    expect(html).toContain(">Check</button>");
+    expect(html).not.toContain("Next");
+    expect(asked(at(room1978, 1))).toBe("subtract(52, 17)");
+  });
+
+  it("falls back to the first input for a position outside Room.inputs", () => {
+    for (const bad of [3, 99, -1, 1.5, Number.NaN]) {
+      expect(asked(at(three, bad))).toBe("topScores([10, 9, 2])");
+      expect(at(three, bad)).toBe(at(three, 0));
+    }
+  });
+
+  it.each([
+    ["the first input", room],
+    ["a planted function", { ...room, planted: true }],
+    ["no inputs", { ...room, inputs: [] }],
+    ["no bundle", { ...room, bundle: undefined }],
+    ["the 1978 room", room1978],
+  ] as [string, Room][])("draws the same markup on %s with no startAt", (_, shown) => {
+    expect(at(shown)).toBe(render(shown));
+    expect(at(shown)).toBe(at(shown, 0));
+  });
+
+  it("shows the no inputs line whatever startAt says", () => {
+    expect(at({ ...room, inputs: [] }, 2)).toContain("No inputs for this function yet.");
   });
 });

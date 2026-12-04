@@ -121,3 +121,15 @@ describe("the 1978 pack", () => {
     }
   });
 });
+
+// Requirements 4.1, 4.2 and 19.8: the hand written packs hold no planted bug.
+describe("the hand written packs", () => {
+  for (const name of ["buggy-1978", "smart"]) {
+    it(`${name}.json holds no DefenseBug`, async () => {
+      const file = fileURLToPath(new URL(`../public/examples/${name}.json`, import.meta.url));
+      const read = JSON.parse(await fs.readFile(file, "utf8")) as RoomPack;
+      const bugs = read.defenseBugs;
+      expect(bugs === undefined || (Array.isArray(bugs) && bugs.length === 0)).toBe(true);
+    });
+  }
+});

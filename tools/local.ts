@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RoomPack } from "../src/engine/types.ts";
 import { UNEXPECTED, analyze } from "./analyze.ts";
+import { handleDefense } from "./brief-file.ts";
 import { buildWebApp, contentType, distFile, distIsOld } from "./dist.ts";
 import { handleFlip } from "./flip-request.ts";
 import type { FlipContext, Handled } from "./flip-request.ts";
@@ -61,6 +62,13 @@ function sendFile(res: Res, file: string | null): void {
   send(res, 200, contentType(file), bytes);
 }
 
+// The three write routes. Each gets the same { root, repoName, pack } context.
+const POST_ROUTES = new Map<string, (ctx: FlipContext, body: unknown) => Handled | Promise<Handled>>([
+  ["/api/state", handleState],
+  ["/api/flip", handleFlip],
+  ["/api/defense", handleDefense],
+]);
+
 // The path part of an origin-form request target, or null for any other form.
 function pathOf(url: string | undefined): string | null {
   if (url === undefined || !url.startsWith("/") || url.startsWith("//")) return null;
@@ -89,15 +97,14 @@ export function startServer(options: ServerOptions): Promise<LocalServer> {
       req.resume();
       return sendError(res, 403);
     }
-    if (pathname !== "/api/state" && pathname !== "/api/flip") {
+    const handler = POST_ROUTES.get(pathname);
+    if (handler === undefined) {
       req.resume();
       return sendError(res, 404);
     }
     const read = await readJsonBody(req);
     if (!read.ok) return sendError(res, read.status, read.status === 413 ? { Connection: "close" } : {});
-    const handled = await inTurn(() =>
-      pathname === "/api/state" ? handleState(ctx, read.body) : handleFlip(ctx, read.body),
-    );
+    const handled = await inTurn(() => handler(ctx, read.body));
     sendJson(res, handled.status, handled.body);
   }
 

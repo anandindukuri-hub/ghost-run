@@ -1,4 +1,5 @@
-// Local_Mode: the page served by the Local_Server on port 4317, and its two posts.
+// Local_Mode: the page served by the Local_Server on port 4317, and its three posts.
+import type { BriefFacts } from "../engine/brief.ts";
 import type { FlipFile, FlipReply, FlipRequest, StateBody } from "../engine/flip.ts";
 
 export const LOCAL_PORT = "4317";
@@ -33,6 +34,22 @@ function post(url: string, body: unknown, fetchFn: PostFn) {
 export async function postState(body: StateBody, fetchFn: PostFn): Promise<boolean> {
   try {
     const response = await post("/api/state", body, fetchFn);
+    return response.status === 200;
+  } catch {
+    return false;
+  }
+}
+
+// One try. Sends only room ids, input positions and booleans. Any failure resolves false
+// and is never retried.
+export async function postDefense(facts: BriefFacts, fetchFn: PostFn): Promise<boolean> {
+  const body: BriefFacts = {
+    predictions: facts.predictions.map((p) => ({ roomId: p.roomId, index: p.index, right: p.right })),
+    planted: facts.planted === null ? null : { roomId: facts.planted.roomId, found: facts.planted.found },
+    filed: facts.filed.map((f) => ({ roomId: f.roomId, test: f.test })),
+  };
+  try {
+    const response = await post("/api/defense", body, fetchFn);
     return response.status === 200;
   } catch {
     return false;

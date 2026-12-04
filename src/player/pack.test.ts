@@ -1,8 +1,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { showInvisible } from "../engine/invisible.ts";
-import type { RoomPack } from "../engine/types.ts";
-import { loadLocalPack, loadPack, packValue } from "./pack.ts";
+import type { DefenseBug, Room, RoomPack } from "../engine/types.ts";
+import { loadLocalPack, loadPack, packValue, usableDefenseBug } from "./pack.ts";
 import type { FetchFn } from "./pack.ts";
 
 // The only characters a pack name may hold.
@@ -149,5 +149,146 @@ describe("loadLocalPack", () => {
       const { fetchFn } = replyWith(true, body);
       expect(await loadLocalPack(fetchFn)).toStrictEqual(LOCAL_FAILED);
     }
+  });
+});
+
+describe("usableDefenseBug", () => {
+  const room: Room = {
+    id: "src/a.ts#pick",
+    file: "src/a.ts",
+    name: "pick",
+    line: 10,
+    code: "function pick(a, b) {\n  return a > b ? a : b;\n}",
+    tier: "run",
+    usedBy: 1,
+    params: [],
+    returns: "unknown",
+    bundle: "globalThis.__room = pick;",
+    inputs: [],
+    ghosts: [],
+  };
+  const bug: DefenseBug = {
+    roomId: room.id,
+    rule: "compare-flip",
+    line: 11,
+    code: "function pick(a, b) {\n  return a < b ? a : b;\n}",
+    bundle: "globalThis.__room = pickCopy;",
+  };
+  const packWith = (rooms: Room[], defenseBugs?: unknown): RoomPack =>
+    ({ repo: "demo", generatedAt: "2026-01-01T00:00:00Z", rooms, defenseBugs }) as RoomPack;
+
+  it("returns the first usable entry with its Room", () => {
+    const later = { ...bug, line: 12 };
+    expect(usableDefenseBug(packWith([room], [bug, later]))).toStrictEqual({ bug, room });
+  });
+
+  it("skips entries that break one condition", () => {
+    const readRoom: Room = { ...room, id: "src/a.ts#read", tier: "read" };
+    const broken: unknown[] = [
+      null,
+      { ...bug, roomId: "src/a.ts#missing" },
+      { ...bug, roomId: readRoom.id },
+      { ...bug, bundle: "" },
+      { ...bug, line: 9 },
+      { ...bug, line: 13 },
+      { ...bug, line: 11.5 },
+      { ...bug, code: "function pick() {}" },
+    ];
+    expect(usableDefenseBug(packWith([room, readRoom], broken))).toBeNull();
+    const last = { ...bug, line: 10 };
+    expect(usableDefenseBug(packWith([room, readRoom], [...broken, last]))).toStrictEqual({ bug: last, room });
+  });
+
+  it("returns null when the Room has no bundle or the pack has no list", () => {
+    expect(usableDefenseBug(packWith([{ ...room, bundle: "" }], [bug]))).toBeNull();
+    expect(usableDefenseBug(packWith([room]))).toBeNull();
+    expect(usableDefenseBug(packWith([room], "not a list"))).toBeNull();
+  });
+
+  // Code text with the given number of lines, joined with \n or \r\n.
+  const codeText = (lines: number, crlf: boolean): string =>
+    Array.from({ length: lines }, (_, k) => `  line ${k}`).join(crlf ? "\r\n" : "\n");
+
+  const roomSpec = fc.record({
+    line: fc.integer({ min: 1, max: 200 }),
+    lines: fc.integer({ min: 1, max: 6 }),
+    crlf: fc.boolean(),
+    readHasBundle: fc.boolean(),
+  });
+  const KINDS = ["usable", "missing", "read", "emptyBundle", "outside"] as const;
+  type Kind = (typeof KINDS)[number];
+  const bugSpec = fc.record({
+    kind: fc.constantFrom(...KINDS),
+    pick: fc.nat(),
+    offset: fc.nat(),
+    lines: fc.integer({ min: 1, max: 6 }),
+    crlf: fc.boolean(),
+    after: fc.boolean(),
+  });
+
+  // Feature: mock-defense-and-brief, Property 13: The Usable_Defense_Bug is the first usable entry
+  // **Validates: Requirements 4.3, 5.1, 5.4**
+  it("returns the first entry that meets every condition with its Room, or null", () => {
+    const runs = 300;
+    const seen = { none: 0, first: 0, later: 0 };
+    fc.assert(
+      fc.property(
+        fc.array(roomSpec, { minLength: 1, maxLength: 4 }),
+        fc.array(roomSpec, { minLength: 1, maxLength: 3 }),
+        fc.array(bugSpec, { maxLength: 8 }),
+        (runSpecs, readSpecs, bugSpecs) => {
+          const makeRoom = (s: typeof runSpecs[number], i: number, tier: "run" | "read"): Room => ({
+            ...room,
+            id: `src/${tier}${i}.ts#fn${i}`,
+            file: `src/${tier}${i}.ts`,
+            name: `fn${i}`,
+            line: s.line,
+            code: codeText(s.lines, s.crlf),
+            tier,
+            bundle: tier === "run" || s.readHasBundle ? `globalThis.__room = fn${i};` : undefined,
+          });
+          const runRooms = runSpecs.map((s, i) => makeRoom(s, i, "run"));
+          const readRooms = readSpecs.map((s, i) => makeRoom(s, i, "read"));
+
+          // Each entry is built to be usable or to break exactly one condition.
+          const entries = bugSpecs.map((s, i): { kind: Kind; bug: DefenseBug; room: Room } => {
+            const target = s.kind === "read" ? readRooms[s.pick % readRooms.length] : runRooms[s.pick % runRooms.length];
+            const roomLines = target.code.split(/\r?\n/).length;
+            const count = Math.min(roomLines, s.lines);
+            let line = target.line + (s.offset % count);
+            if (s.kind === "outside") {
+              line = s.after ? target.line + count + (s.offset % 5) : target.line - 1 - (s.offset % 5);
+            }
+            const bug: DefenseBug = {
+              roomId: s.kind === "missing" ? `src/gone${i}.ts#gone` : target.id,
+              rule: "compare-flip",
+              line,
+              code: codeText(s.lines, s.crlf),
+              bundle: s.kind === "emptyBundle" ? "" : `globalThis.__room = copy${i};`,
+            };
+            return { kind: s.kind, bug, room: target };
+          });
+
+          const pack = packWith([...runRooms, ...readRooms], entries.map((e) => e.bug));
+          const index = entries.findIndex((e) => e.kind === "usable");
+          const result = usableDefenseBug(pack);
+          if (index === -1) {
+            expect(result).toBeNull();
+            seen.none++;
+          } else {
+            expect(result).not.toBeNull();
+            expect(result?.bug).toBe(entries[index].bug);
+            expect(result?.room).toBe(entries[index].room);
+            if (index === 0) seen.first++;
+            else seen.later++;
+          }
+        },
+      ),
+      { numRuns: runs },
+    );
+    // Packs with no usable entry, a usable first entry and a usable entry after broken ones all came up.
+    expect(seen.none).toBeGreaterThan(runs / 20);
+    expect(seen.first).toBeGreaterThan(runs / 20);
+    expect(seen.later).toBeGreaterThan(runs / 20);
   });
 });

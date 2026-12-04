@@ -1,6 +1,6 @@
 // Loads a room pack from /examples/<name>.json on the page's own origin.
 import { showInvisible } from "../engine/invisible.ts";
-import type { Room, RoomPack } from "../engine/types.ts";
+import type { DefenseBug, Room, RoomPack } from "../engine/types.ts";
 
 // The part of fetch this file uses, so a test can pass a stub.
 export type FetchFn = (url: string) => Promise<{ ok: boolean; text(): Promise<string> }>;
@@ -80,6 +80,38 @@ function isRoom(room: unknown): room is Room {
     room.inputs.every((input) => typeof input === "string") &&
     Array.isArray(room.ghosts)
   );
+}
+
+export type UsableBug = { bug: DefenseBug; room: Room };
+
+// The first DefenseBug the page can run and draw, with its Room. Every other entry is ignored.
+export function usableDefenseBug(pack: RoomPack): UsableBug | null {
+  const bugs: unknown = pack.defenseBugs;
+  if (!Array.isArray(bugs)) return null;
+  for (const bug of bugs) {
+    if (!isDefenseBug(bug)) continue;
+    const room = pack.rooms.find((r) => r.id === bug.roomId);
+    if (!room || room.tier !== "run" || typeof room.bundle !== "string" || room.bundle === "") continue;
+    const count = Math.min(lineCount(room.code), lineCount(bug.code));
+    if (bug.line >= room.line && bug.line < room.line + count) return { bug, room };
+  }
+  return null;
+}
+
+function isDefenseBug(bug: unknown): bug is DefenseBug {
+  return (
+    isObject(bug) &&
+    typeof bug.roomId === "string" &&
+    typeof bug.rule === "string" &&
+    Number.isInteger(bug.line) &&
+    typeof bug.code === "string" &&
+    typeof bug.bundle === "string" &&
+    bug.bundle !== ""
+  );
+}
+
+function lineCount(code: string): number {
+  return code.split(/\r?\n/).length;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

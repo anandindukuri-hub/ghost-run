@@ -23,11 +23,20 @@ export type Outcome =
   | { kind: "unreadable"; message: string } // the answer is not one value
   | { kind: "answerTimeout" }; // the watchdog stopped the Worker while it read the answer
 
+// How two runs of one bundle end.
+export type Twice =
+  | { kind: "value"; value: unknown }
+  | { kind: "threw"; message: string } // both runs failed with "error" or "memory" the same way
+  | { kind: "timeout" } // a run passed its deadline or the watchdog stopped it
+  | { kind: "twoAnswers" }; // the two runs disagree
+
 export type Runner = {
   isReady(): boolean;
   // Calls the listener when isReady changes. Returns a function that unsubscribes.
   subscribe(listener: () => void): () => void;
   check(bundle: string, args: string, answer: string): Promise<Outcome>;
+  // Runs a bundle twice behind the 3 second watchdog, as check does.
+  runTwice(bundle: string, args: string): Promise<Twice>;
   // Reads one value's text inside QuickJS. null when the watchdog stopped the Worker.
   read(text: string): Promise<ReadResult | null>;
   // Stops the Worker for good and clears every timer. A pending check ends at once.
@@ -130,6 +139,16 @@ export function createRunner(makeWorker: () => SandboxWorker = makeSandboxWorker
     return { kind: "graded", equal, where, result: first.value, answer: typed.value };
   }
 
+  // A timeout in either run gives nothing else.
+  async function runTwice(bundle: string, args: string): Promise<Twice> {
+    const first = await runOnce(bundle, args);
+    if (first === "timeout") return { kind: "timeout" };
+    const second = await runOnce(bundle, args);
+    if (second === "timeout") return { kind: "timeout" };
+    if (!agree(first, second)) return { kind: "twoAnswers" };
+    return first.ok ? { kind: "value", value: first.value } : { kind: "threw", message: first.message };
+  }
+
   return {
     isReady: () => ready,
     subscribe(listener) {
@@ -139,6 +158,7 @@ export function createRunner(makeWorker: () => SandboxWorker = makeSandboxWorker
       };
     },
     check,
+    runTwice,
     // The Worker answers a read with a ReadResult.
     read: (text) => send({ type: "read", id: nextId++, answer: text }) as Promise<ReadResult | null>,
     terminate() {

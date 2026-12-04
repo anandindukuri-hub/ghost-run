@@ -26,7 +26,7 @@ export function ResultLine({ outcome }: ResultLineProps) {
   );
 }
 
-function ResultWords({ outcome }: { outcome: ScreenOutcome }) {
+export function ResultWords({ outcome }: { outcome: ScreenOutcome }) {
   switch (outcome.kind) {
     case "graded":
       if (outcome.equal) {

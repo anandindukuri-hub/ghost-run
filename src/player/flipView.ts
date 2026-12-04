@@ -1,6 +1,6 @@
 // The page state of the flip and the pure choices the My ghost's answer screen makes.
 import type { Attempt } from "../engine/fit.ts";
-import { handoffPath } from "../engine/flip.ts";
+import { handoffPath, testPath } from "../engine/flip.ts";
 import type { FlipReply, FlipRequest, FlipTexts } from "../engine/flip.ts";
 
 export type FlipView =
@@ -32,6 +32,12 @@ export function canWrite(reply: FlipReply): boolean {
 
 export function wroteHandoff(written: string[], name: string): boolean {
   return written.includes(handoffPath(name));
+}
+
+// A write that holds the Handoff_File files the bug. Returns whether the test came with it,
+// or null when nothing was filed.
+export function filedTest(written: string[], name: string): boolean | null {
+  return wroteHandoff(written, name) ? written.includes(testPath(name)) : null;
 }
 
 export function nextStepLine(name: string): string {

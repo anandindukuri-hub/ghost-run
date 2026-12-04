@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Attempt } from "../engine/fit.ts";
 import type { FlipRequest, FlipTexts } from "../engine/flip.ts";
 import type { Ghost, Room } from "../engine/types.ts";
-import { flipRequest } from "./flipView.ts";
+import { filedTest, flipRequest } from "./flipView.ts";
 import type { FlipView } from "./flipView.ts";
 import { Glyph } from "./glyph.tsx";
 import { postFlip } from "./local.ts";
@@ -28,6 +28,7 @@ export type GhostAnswerProps = {
   runner: Runner; // reads each input's arguments inside QuickJS
   mode: Mode;
   onBack: () => void; // reopens the flip
+  onFiled?: (roomId: string, test: boolean) => void; // the handoff was written, local mode only
   postFlipFn?: FlipPoster; // a test passes a stub
 };
 
@@ -43,6 +44,7 @@ export function GhostAnswer({
   runner,
   mode,
   onBack,
+  onFiled,
   postFlipFn = postToServer,
 }: GhostAnswerProps) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -90,6 +92,11 @@ export function GhostAnswer({
     } finally {
       clearTimeout(slowTimer.current);
       busy.current = false;
+    }
+    // The files are on disk even if the screen moved on, so the filing counts.
+    if (result.ok && write && mode === "local") {
+      const test = filedTest(result.reply.written, room.name);
+      if (test !== null) onFiled?.(room.id, test);
     }
     if (!live.current) return;
     setSlow(false);

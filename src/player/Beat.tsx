@@ -33,7 +33,7 @@ export function GhostBeaten({ rows }: { rows: BeatenRow[] }) {
   return (
     <section className="ghost-beaten" aria-label="Ghost beaten">
       <h2 className="ghost-beaten-title">
-        <Glyph size={28} />
+        <Glyph size={32} trail />
         Ghost beaten
       </h2>
       <table className="ghost-beaten-table">

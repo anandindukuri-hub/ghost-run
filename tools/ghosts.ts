@@ -11,7 +11,7 @@ export type Rule = (fn: ts.FunctionLikeDeclaration, source: ts.SourceFile) => Sp
 
 // One place a rule could change: replace text [start, end) with text.
 // at is the spot's place in source order (the operator or method name).
-type Edit = { at: number; start: number; end: number; text: string };
+export type Edit = { at: number; start: number; end: number; text: string };
 
 function lineText(source: ts.SourceFile, line: number): { start: number; text: string } {
   const starts = source.getLineStarts();
@@ -30,7 +30,7 @@ function spliceOf(source: ts.SourceFile, edit: Edit): Splice | null {
 }
 
 // Every edit the match finds in the function, then the first in source order that fits on one line.
-function firstSplice(
+export function firstSplice(
   fn: ts.FunctionLikeDeclaration,
   source: ts.SourceFile,
   match: (node: ts.Node) => Edit | null,
@@ -227,6 +227,9 @@ export function ghostsFor(
 // Replace the single line at splice.line (counted from roomLine) with splice.after.
 // Room.code may start partway into its first file line, so that line keeps only its tail.
 export function applySplice(code: string, roomLine: number, splice: Splice): string {
+  if (/[\n\r\u2028\u2029]/.test(splice.after)) {
+    throw new Error(`Line ${splice.line} of the change holds a line break.`);
+  }
   const lines = code.split("\n");
   const index = splice.line - roomLine;
   if (index < 0 || index >= lines.length) throw new Error(`Line ${splice.line} is not in this function.`);

@@ -61,6 +61,7 @@ const runner: Runner = {
   isReady: () => true,
   subscribe: () => () => {},
   check: () => Promise.reject(new Error("not used")),
+  runTwice: () => Promise.reject(new Error("not used")),
   read: readTypedAnswer,
   terminate: () => {},
 };

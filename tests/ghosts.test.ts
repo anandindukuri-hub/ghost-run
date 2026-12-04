@@ -34,6 +34,75 @@ describe("applySplice", () => {
       { numRuns: 200 },
     );
   });
+
+  // Feature: mock-defense-and-brief, Property 1: A splice keeps the line count and every other line
+  // **Validates: Requirements 3.6, 3.7**
+  it("throws or keeps the line count and every other line", () => {
+    const breakArb = fc.constantFrom("\n", "\r", "\u2028", "\u2029");
+    // after: a plain line or a line with a break put somewhere inside it.
+    const afterArb = fc.oneof(
+      lineArb,
+      fc.tuple(lineArb, breakArb, fc.nat()).map(([s, br, at]) => {
+        const i = at % (s.length + 1);
+        return s.slice(0, i) + br + s.slice(i);
+      }),
+    );
+    fc.assert(
+      fc.property(
+        fc.array(lineArb, { minLength: 2, maxLength: 20 }),
+        fc.boolean(),
+        fc.integer({ min: 1, max: 10_000 }),
+        fc.oneof(fc.constant(0), fc.nat({ max: 25 }), fc.integer({ min: -5, max: -1 })),
+        fc.constantFrom("same", "prefix", "random"),
+        lineArb,
+        afterArb,
+        (lines, crlf, roomLine, offset, beforeKind, extra, after) => {
+          const code = lines.join(crlf ? "\r\n" : "\n");
+          const codeLines = code.split("\n");
+          const line = roomLine + offset;
+          const current = (codeLines[offset] ?? "").replace(/\r$/, "");
+          // prefix: text before the function starts, which after keeps too.
+          const before =
+            beforeKind === "same" ? current : beforeKind === "prefix" ? extra + current : extra;
+          const spliceAfter = beforeKind === "prefix" ? extra + after : after;
+          const splice = { line, before, after: spliceAfter };
+
+          let result: string;
+          try {
+            result = applySplice(code, roomLine, splice);
+          } catch {
+            return;
+          }
+
+          const out = result.split("\n");
+          expect(out).toHaveLength(codeLines.length);
+          const index = splice.line - roomLine;
+          expect(index).toBeGreaterThanOrEqual(0);
+          expect(index).toBeLessThan(codeLines.length);
+          out.forEach((text, i) => {
+            if (i !== index) expect(text).toBe(codeLines[i]);
+          });
+          const cr = codeLines[index].endsWith("\r") ? "\r" : "";
+          const changed = out[index];
+          expect(changed.endsWith(cr)).toBe(true);
+          const body = cr ? changed.slice(0, -1) : changed;
+          expect(body).not.toMatch(/[\n\r\u2028\u2029]/);
+          const lead = splice.before.slice(0, splice.before.length - current.length);
+          expect(splice.after).toBe(lead + body);
+          if (index > 0) expect(body).toBe(splice.after);
+        },
+      ),
+      { numRuns: 300 },
+    );
+  });
+
+  it("throws when the change holds a line break", () => {
+    const code = "function f() {\n  return 1;\n}";
+    for (const br of ["\n", "\r", "\u2028", "\u2029"]) {
+      const splice = { line: 11, before: "  return 1;", after: `  return${br}2;` };
+      expect(() => applySplice(code, 10, splice)).toThrow("Line 11 of the change holds a line break.");
+    }
+  });
 });
 
 // Parse source text held in the test and return its first function.

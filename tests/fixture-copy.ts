@@ -1,5 +1,6 @@
 // Copies tests/fixtures/ghost-run-fixture to a temp folder and adds the files git cannot hold.
-// Also copies tests/fixtures/ghosts-fixture for the ghost tests.
+// Also copies tests/fixtures/ghosts-fixture for the ghost tests and
+// tests/fixtures/defense-fixture for the planter's Analyzer test.
 // Tests pass the copy's path to the Analyzer as data. They never import a fixture file.
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -55,6 +56,27 @@ export async function copyGhostsFixture(): Promise<GhostsFixtureCopy> {
   try {
     const root = path.join(base, "ghosts-fixture");
     await fs.cp(GHOSTS_FIXTURE, root, { recursive: true });
+    return { root, cleanup };
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+}
+
+const DEFENSE_FIXTURE = fileURLToPath(new URL("./fixtures/defense-fixture", import.meta.url));
+
+export type DefenseFixtureCopy = {
+  root: string; // the copy, a folder named defense-fixture
+  cleanup: () => Promise<void>;
+};
+
+// Copies tests/fixtures/defense-fixture as is for the planter's Analyzer test.
+export async function copyDefenseFixture(): Promise<DefenseFixtureCopy> {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "defense-fixture-"));
+  const cleanup = () => fs.rm(base, { recursive: true, force: true });
+  try {
+    const root = path.join(base, "defense-fixture");
+    await fs.cp(DEFENSE_FIXTURE, root, { recursive: true });
     return { root, cleanup };
   } catch (error) {
     await cleanup();

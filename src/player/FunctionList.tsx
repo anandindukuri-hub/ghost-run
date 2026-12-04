@@ -2,7 +2,8 @@
 // opens it from its Functions button and marks the function it shows.
 import type { Room } from "../engine/types.ts";
 import { APP_NAME } from "./copy.ts";
-import type { PackResult } from "./pack.ts";
+import { GhostMark } from "./GhostMark.tsx";
+import type { PackResult, UsableBug } from "./pack.ts";
 import { RepoLabel } from "./RepoLabel.tsx";
 
 export type FunctionListProps = {
@@ -70,21 +71,41 @@ export function FunctionList({ rooms, onOpen, currentId }: FunctionListProps) {
 export type HomeScreenProps = {
   load: PackResult | null; // null while the pack loads
   onOpen: (room: Room) => void;
+  usable: UsableBug | null; // the pack's Usable_Defense_Bug
+  onPlanted: () => void; // the Expose the planted bug button
+  onBrief: () => void; // the Brief button
   repoLabel?: string; // RoomPack.repo, set only in local mode
 };
 
-// The first screen: the app name, then the function list or the Could not load message.
-export function HomeScreen({ load, onOpen, repoLabel }: HomeScreenProps) {
+// The first screen: the large title with its buttons on the right, then the function list
+// or the Could not load message. It has no top bar.
+export function HomeScreen({ load, onOpen, usable, onPlanted, onBrief, repoLabel }: HomeScreenProps) {
+  const loaded = load !== null && load.ok;
   return (
     <main className="home">
       <header className="home-header">
-        <h1 className="home-title">{APP_NAME}</h1>
+        <h1 className="home-title">
+          <GhostMark size={48} trail />
+          {APP_NAME}
+        </h1>
         {repoLabel !== undefined && <RepoLabel repo={repoLabel} />}
       </header>
       {load !== null && !load.ok && (
         <p className="home-error" role="alert">
           {load.message}
         </p>
+      )}
+      {loaded && (
+        <div className="home-actions">
+          {usable !== null && (
+            <button type="button" className="planted-button" onClick={onPlanted}>
+              Expose the planted bug
+            </button>
+          )}
+          <button type="button" className="brief-button" onClick={onBrief}>
+            Brief
+          </button>
+        </div>
       )}
       {load !== null && load.ok && <FunctionList rooms={load.pack.rooms} onOpen={onOpen} />}
     </main>

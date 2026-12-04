@@ -116,7 +116,7 @@ export function Mirror({ room, ghost }: MirrorProps) {
 function GhostLabel({ line }: { line: number }) {
   return (
     <span className="mirror-ghost-label">
-      <Glyph />
+      <Glyph trail />
       Your ghost
       <span className="mirror-badge">
         <Glyph size={16} />

@@ -1,9 +1,78 @@
-/* Page base. Only the tokens in quality.md. */
+/* The Token_Block: every color, shadow, radius and font from quality.md, set once.
+   Every other rule uses these properties. */
 :root {
   color-scheme: dark;
-  background: #0e1014;
-  color: #e8e6e3;
-  font-family: system-ui, sans-serif;
+
+  /* Colors from quality.md */
+  --color-bg: #000000;
+  --color-panel: #1c1c1e;
+  --color-raised: #2c2c2e;
+  --color-line: #2c2c2e;
+  --color-line-strong: #48484a;
+  --color-text: #f5f5f7;
+  --color-soft: #a1a1a6;
+  --color-muted: #8e8e93;
+  --color-glow: #ffffff;
+  --color-right: #4fa3ff;
+  --color-wrong: #f5a524;
+  --color-ink: #000000; /* black words on a filled pill */
+
+  /* Alpha steps */
+  --white-2: rgb(255 255 255 / 0.02);
+  --white-8: rgb(255 255 255 / 0.08);
+  --white-10: rgb(255 255 255 / 0.1);
+  --white-12: rgb(255 255 255 / 0.12);
+  --white-20: rgb(255 255 255 / 0.2);
+  --white-28: rgb(255 255 255 / 0.28);
+  --white-32: rgb(255 255 255 / 0.32);
+  --white-35: rgb(255 255 255 / 0.35);
+  --white-55: rgb(255 255 255 / 0.55);
+  --white-70: rgb(255 255 255 / 0.7);
+  --black-72: rgb(0 0 0 / 0.72);
+  --text-55: rgb(245 245 247 / 0.55);
+
+  /* The 1978 room */
+  --green-1978: #8be78b;
+  --green-1978-bg: #0b0f0b;
+  --green-2: rgb(139 231 139 / 0.02);
+  --green-8: rgb(139 231 139 / 0.08);
+  --green-10: rgb(139 231 139 / 0.1);
+  --green-12: rgb(139 231 139 / 0.12);
+  --green-20: rgb(139 231 139 / 0.2);
+  --green-28: rgb(139 231 139 / 0.28);
+  --green-32: rgb(139 231 139 / 0.32);
+  --green-35: rgb(139 231 139 / 0.35);
+  --green-55: rgb(139 231 139 / 0.55);
+  --green-60: rgb(139 231 139 / 0.6);
+  --green-70: rgb(139 231 139 / 0.7);
+
+  /* Shadows and glows */
+  --glow-mark: drop-shadow(0 0 6px var(--white-55)) drop-shadow(0 0 20px var(--white-20));
+  --glow-line: 0 0 10px var(--white-70);
+  --glow-button: 0 0 28px var(--white-35);
+  --ring-focus: 0 0 0 8px var(--white-20);
+  --glow-1978-text: 0 0 8px var(--green-35);
+  --glow-1978-mark: drop-shadow(0 0 6px var(--green-55)) drop-shadow(0 0 20px var(--green-20));
+  --glow-1978-line: 0 0 10px var(--green-70);
+  --scanlines-1978: repeating-linear-gradient(to bottom, var(--green-8) 0 1px, transparent 1px 3px);
+
+  /* Radii */
+  --radius-small: 8px;
+  --radius-input: 12px;
+  --radius-panel: 20px;
+  --radius-pill: 999px;
+
+  /* Fonts */
+  --font-text: system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-code: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Motion */
+  --ease-spring: linear(0, 0.07, 0.223, 0.401, 0.569, 0.711, 0.822, 0.902, 0.956, 0.99, 1.009, 1.018, 1.02, 1.019, 1.016, 1.012, 1.009, 1.006, 1.004, 1.002, 1.001, 1, 1, 1, 1);
+  --ease-hover: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-text);
   font-size: 16px;
   line-height: 1.5;
 }
@@ -22,7 +91,7 @@ ul {
 code,
 pre,
 input {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-code);
   font-size: 16px;
 }
 
@@ -30,13 +99,50 @@ button {
   font: inherit;
 }
 
-a {
-  color: #8ab4f8;
+/* Hover and focus changes take 200 ms. */
+a,
+button,
+input,
+[tabindex] {
+  transition:
+    background-color 200ms var(--ease-hover),
+    border-color 200ms var(--ease-hover),
+    box-shadow 200ms var(--ease-hover);
 }
 
+a {
+  color: var(--color-glow);
+}
+
+.glyph {
+  display: inline-flex;
+}
+
+.ghost-mark {
+  color: var(--color-glow);
+  filter: var(--glow-mark);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The focus ring: a 2 px white outline 3 px out with a soft white ring around it. */
 :focus-visible {
-  outline: 2px solid #8ab4f8;
-  outline-offset: 2px;
+  outline: 2px solid var(--color-glow);
+  outline-offset: 3px;
+  box-shadow: var(--ring-focus);
+}
+
+/* A screen swap is the browser's own cross fade of the whole page, shortened to 200 ms. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
 }
 
 @media (prefers-reduced-motion: reduce) {

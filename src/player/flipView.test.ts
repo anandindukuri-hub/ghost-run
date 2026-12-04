@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Attempt } from "../engine/fit.ts";
-import { canWrite, flipRequest, nextStepLine, wroteHandoff } from "./flipView.ts";
+import { canWrite, filedTest, flipRequest, nextStepLine, wroteHandoff } from "./flipView.ts";
 
 function attempt(index: number, answer: string): Attempt {
   return { index, answer, real: "[]", ghosts: ["[]"], ...{ extra: "/tmp/ghost-run-sample" } };
@@ -48,5 +48,15 @@ describe("the preview choices", () => {
     expect(nextStepLine("topScores")).toBe(
       "In Kiro chat, pick Bug Fix, attach .ghost-run/bugs/topScores.md with # and ask for the bugfix spec.",
     );
+  });
+
+  it("files the bug only when the handoff was written and notes the test", () => {
+    const test = "tests/ghost-run/topScores.test.ts";
+    const handoff = ".ghost-run/bugs/topScores.md";
+    expect(filedTest([test, handoff], "topScores")).toBe(true);
+    expect(filedTest([handoff], "topScores")).toBe(false);
+    expect(filedTest([test], "topScores")).toBe(null);
+    expect(filedTest([], "topScores")).toBe(null);
+    expect(filedTest([test, handoff], "other")).toBe(null);
   });
 });

@@ -7,6 +7,7 @@ import type { QuickJSWASMModule } from "quickjs-emscripten-core";
 import type { Ghost, Room, RoomPack } from "../src/engine/types.ts";
 import { bundleContext, bundleFunction, bundleRunFunctions } from "./bundle.ts";
 import type { BundleContext } from "./bundle.ts";
+import { plantDefense, planterSteps } from "./defense.ts";
 import { applySplice, ghostsFor } from "./ghosts.ts";
 import { createResolver } from "./imports.ts";
 import { proveRoom } from "./inputs.ts";
@@ -40,7 +41,14 @@ export type ProofStats = { ghostsFound: number; loadSeconds: number; runs: numbe
 export type AnalyzeResult = { pack: RoomPack; counts: Counts; summary: string; ghostsFound: number };
 
 // The pack before proving: run rooms hold only their prepared inputs and every ghost that built.
-export type Draft = { pack: RoomPack; filesRead: number; functionsFound: number; ghostsFound: number };
+export type Draft = {
+  pack: RoomPack;
+  filesRead: number;
+  functionsFound: number;
+  ghostsFound: number;
+  files: ParsedFile[];
+  ctx: BundleContext;
+};
 
 export type GhostsResult = { ghosts: Map<string, Ghost[]>; found: number };
 
@@ -172,7 +180,7 @@ export async function draftPack(repoPath: string): Promise<Draft> {
   for (const id of failed) console.error(`Could not bundle ${id}.`);
   const { ghosts, found } = await buildGhosts(ctx, files, tiers);
   const pack = buildPack({ repoPath, files, tiers, bundles, ghosts, usedBy: countUsedBy(files), prepared });
-  return { pack, filesRead: listed.length, functionsFound, ghostsFound: found };
+  return { pack, filesRead: listed.length, functionsFound, ghostsFound: found, files, ctx };
 }
 
 async function timedLoad(): Promise<{ quickjs: QuickJSWASMModule; seconds: number }> {
@@ -212,7 +220,8 @@ export async function proveRooms(rooms: Room[]): Promise<{ rooms: Room[]; stats:
 export async function analyze(repoPath: string, outPath: string): Promise<AnalyzeResult> {
   const draft = await draftPack(repoPath);
   const { rooms, stats } = await proveRooms(draft.pack.rooms);
-  const pack: RoomPack = { ...draft.pack, rooms };
+  const defenseBugs = await plantDefense(rooms, planterSteps(draft.ctx, draft.files));
+  const pack: RoomPack = { ...draft.pack, rooms, defenseBugs };
   writePack(outPath, pack, repoPath);
   const counts = countsOf(pack, draft.filesRead, draft.functionsFound, { ...stats, ghostsFound: draft.ghostsFound });
   return { pack, counts, summary: summaryLine(counts), ghostsFound: draft.ghostsFound };

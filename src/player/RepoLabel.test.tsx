@@ -8,7 +8,14 @@ const pack: RoomPack = { repo: "crosscheck-demo", generatedAt: "2025-01-01T00:00
 
 function home(repoLabel?: string): string {
   return renderToStaticMarkup(
-    <HomeScreen load={{ ok: true, name: pack.repo, pack }} onOpen={() => {}} repoLabel={repoLabel} />,
+    <HomeScreen
+      load={{ ok: true, name: pack.repo, pack }}
+      onOpen={() => {}}
+      usable={null}
+      onPlanted={() => {}}
+      onBrief={() => {}}
+      repoLabel={repoLabel}
+    />,
   );
 }
 

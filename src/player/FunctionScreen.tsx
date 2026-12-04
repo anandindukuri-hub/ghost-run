@@ -8,11 +8,13 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import type { FormEvent } from "react";
 import { decode } from "../engine/encode.ts";
 import { fit } from "../engine/fit.ts";
+import type { Prediction } from "../engine/brief.ts";
 import type { Attempt } from "../engine/fit.ts";
 import { ROOM_1978_CARD } from "../engine/rules.ts";
 import type { Room, RuleId } from "../engine/types.ts";
 import { BeatStep, GhostBeaten } from "./Beat.tsx";
 import { callArgs } from "./callText.ts";
+import { CodeBox } from "./CodeBox.tsx";
 import { Flip } from "./Flip.tsx";
 import type { FlipChoice } from "./Flip.tsx";
 import { FunctionList } from "./FunctionList.tsx";
@@ -46,6 +48,9 @@ export type FunctionScreenProps = {
   mode: Mode; // local or website, from the page's port
   repoLabel?: string; // RoomPack.repo, set only in local mode
   postStateFn?: StatePoster; // sends the function's state, used only in local mode
+  onPrediction?: (p: Prediction) => void; // each graded answer, the beat's too
+  onFiled?: (roomId: string, test: boolean) => void; // a handoff written for this function
+  startAt?: number; // the first input's position in Room.inputs, from a brief link
 };
 
 // A check that takes longer than this shows Running….
@@ -61,6 +66,9 @@ export function FunctionScreen({
   mode,
   repoLabel,
   postStateFn = postToServer,
+  onPrediction,
+  onFiled,
+  startAt,
 }: FunctionScreenProps) {
   const [listOpen, setListOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -113,24 +121,27 @@ export function FunctionScreen({
       )}
       {room.inputs.length === 0 ? (
         <>
-          <CodeBox room={room} />
+          <RoomCode room={room} />
           <p className="function-screen-note">No inputs for this function yet.</p>
         </>
       ) : bundle === null ? (
         <>
-          <CodeBox room={room} />
+          <RoomCode room={room} />
           <p className="function-screen-note">This function has no code to run in this pack.</p>
         </>
       ) : (
-        // The key starts fresh, on the first input with no attempts, for each function.
-        // Question draws the code too, so the mirror can take its place.
+        // The key starts fresh, on its first input with no attempts, for each function and
+        // each brief link. Question draws the code too, so the mirror can take its place.
         <Question
-          key={room.id}
+          key={room.id + ":" + (startAt ?? 0)}
+          startAt={startAt ?? 0}
           room={room}
           bundle={bundle}
           runner={runner}
           mode={mode}
           postStateFn={postStateFn}
+          onPrediction={onPrediction}
+          onFiled={onFiled}
         />
       )}
     </main>
@@ -163,38 +174,41 @@ function PlantedLabel() {
   );
 }
 
-// One color, line numbers counted from Room.line. The pre keeps lines from wrapping.
-function CodeBox({ room }: { room: Room }) {
-  const lines = room.code.split(/\r?\n/);
-  const width = String(room.line + lines.length - 1).length;
-  return (
-    <pre className="code-box" tabIndex={0} role="region" aria-label={"Code of " + room.name}>
-      {lines.map((text, i) => (
-        <span key={i} className="code-row">
-          <span className="code-number">{String(room.line + i).padStart(width, " ")}</span>
-          <span className="code-text">{text}</span>
-          {i < lines.length - 1 ? "\n" : null}
-        </span>
-      ))}
-    </pre>
-  );
+// The room's code with no band, as the first slice drew it.
+function RoomCode({ room }: { room: Room }) {
+  return <CodeBox label={"Code of " + room.name} line={room.line} code={room.code} />;
 }
 
 type QuestionProps = {
+  startAt: number;
   room: Room;
   bundle: string;
   runner: Runner;
   mode: Mode;
   postStateFn: StatePoster;
+  onPrediction?: (p: Prediction) => void;
+  onFiled?: (roomId: string, test: boolean) => void;
 };
 
 // "Beat your ghost": the inputs it asks in order and the right answers so far.
 // A wrong answer ends it, so every stored answer is right.
 type Beat = { inputs: number[]; answers: Attempt[] };
 
-function Question({ room, bundle, runner, mode, postStateFn }: QuestionProps) {
+function Question({
+  startAt,
+  room,
+  bundle,
+  runner,
+  mode,
+  postStateFn,
+  onPrediction,
+  onFiled,
+}: QuestionProps) {
   const ready = useSyncExternalStore(runner.subscribe, runner.isReady, runner.isReady);
-  const [index, setIndex] = useState(0); // the current input's position in Room.inputs
+  // A position outside Room.inputs starts on the first input.
+  const [index, setIndex] = useState(() =>
+    Number.isInteger(startAt) && startAt >= 0 && startAt < room.inputs.length ? startAt : 0,
+  ); // the current input's position in Room.inputs
   const [picked, setPicked] = useState(false); // nextInput chose it among 2 or more ghosts
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [answer, setAnswer] = useState("");
@@ -255,6 +269,8 @@ function Question({ room, bundle, runner, mode, postStateFn }: QuestionProps) {
       }
       setOutcome(result);
       if (result.kind === "graded") {
+        // at indexes Room.inputs, in the beat too.
+        onPrediction?.({ roomId: room.id, index: at, right: result.equal });
         const attempt = attemptFor(room, at, result.answer, result.result);
         const done = [...attempts, attempt];
         setAttempts(done);
@@ -390,7 +406,7 @@ function Question({ room, bundle, runner, mode, postStateFn }: QuestionProps) {
   const shown = latest === null ? null : room.inputs[latest.index];
   return (
     <>
-      {ghost === null ? <CodeBox room={room} /> : <Mirror room={room} ghost={ghost} />}
+      {ghost === null ? <RoomCode room={room} /> : <Mirror room={room} ghost={ghost} />}
       <div className="play-row">
         {ask}
         <div className="play-side">
@@ -436,6 +452,7 @@ function Question({ room, bundle, runner, mode, postStateFn }: QuestionProps) {
               runner={runner}
               mode={mode}
               onBack={pickAgain}
+              onFiled={onFiled}
             />
           )}
         </div>
