@@ -20,7 +20,7 @@ Vibe coding is everywhere. Then someone asks what one function returns: an inter
 
 ## Why
 
-By September 2026, more than 40 percent of pull requests on GitHub started with an agent's first draft, up from 17 percent in March ([GitHub Octoverse](https://blog.github.com/news-insights/octoverse/octoverse-commits-pushes-reach-new-highs-in-2026-as-developers-build-with-agents/)). Writing code isn't understanding it. In one course, 27 percent of 291 students missed at least one simple question about code they had just written ([ITiCSE 2023](https://arxiv.org/abs/2306.16267)). At MadHacks in November, an hour before judging, I was still asking my teammates what our own demo did. AI wrote most of it.
+By September 2026, more than 40 percent of pull requests on GitHub started with an agent's first draft, up from 17 percent in March ([GitHub Octoverse](https://blog.github.com/news-insights/octoverse/octoverse-commits-pushes-reach-new-highs-in-2026-as-developers-build-with-agents/)). Writing code isn't understanding it. In one course, 27 percent of 291 students missed at least one simple question about code they had just written ([ITiCSE 2023](https://arxiv.org/abs/2306.16267)). At MadHacks in November, an hour before judging, I was still asking some of my teammates what parts of my own demo did.
 
 ## How it works
 
